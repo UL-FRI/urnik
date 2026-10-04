@@ -1,0 +1,6 @@
+<div class="cycle-field{% if wide %} cycle-field-wide{% endif %}"{% if operations %} data-cycle-operations="{{ operations }}"{% endif %}>
+    {{ field.label_tag }}
+    {{ field }}
+    {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+    {% if field.errors %}<div role="alert">{{ field.errors }}</div>{% endif %}
+</div>

@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict
 from itertools import combinations
+from decimal import Decimal
 
 from django.db import models
 
@@ -15,6 +16,8 @@ INSTRUCTION_STYLE = (
 
 # When no instruction style is given use the default one
 DEFAULT_INSTRUCTION_STYLE = 1
+
+from .cycle_source_models import CycleSourceSnapshot
 
 # How many teachers and students per activity type / instruction style.
 # The number 0 stands for infinite.
@@ -61,6 +64,11 @@ class TeacherSubjectCycles(models.Model):
         help_text="Cycles this teacher performs physically on site.",
     )
     comment = models.TextField(blank=True)
+    source_snapshot = models.ForeignKey(
+        "CycleSourceSnapshot", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="cycle_entries",
+    )
+    source_warning = models.TextField(blank=True)
 
     @property
     def number_of_students(self):
@@ -125,22 +133,27 @@ class TeacherSubjectCycles(models.Model):
 
     @staticmethod
     def projected_class_size(subject_code, timetable_set):
+        from friprosveta.services.cycle_rounding import rounded_teaching_credits
         instruction_styles_dict = dict(INSTRUCTION_STYLE)
         lab_type_short_names = ["AV", "LV"]
         lab_types = LectureType.objects.filter(short_name__in=lab_type_short_names)
         lab_type_ids = [lab_type.id for lab_type in lab_types]
 
-        ret = defaultdict(int)
+        raw = defaultdict(lambda: defaultdict(Decimal))
         for cycle in TeacherSubjectCycles.objects.filter(
             timetable_set=timetable_set,
             subject_code=subject_code,
             cycles__gt=0,
             lecture_type__in=lab_type_ids,
         ):
-            lt = LectureType.objects.get(id=cycle.lecture_type)
-            i_style = instruction_styles_dict[cycle.instruction_type]
+            raw[(cycle.lecture_type, cycle.instruction_type or DEFAULT_INSTRUCTION_STYLE)][cycle.teacher_code] += cycle.cycles
+        ret = defaultdict(Decimal)
+        for (lecture_type, style), amounts in raw.items():
+            lt = LectureType.objects.get(id=lecture_type)
+            i_style = instruction_styles_dict[style]
             class_size = ACTIVITY_TEACHERS_SIZE[(lt.short_name, i_style)][1]
-            ret[lt.short_name] += class_size * cycle.cycles
+            rounded = rounded_teaching_credits(amounts, credits_per_cycle=2 if style == 2 else 1)
+            ret[lt.short_name] += class_size * sum(rounded.values(), Decimal(0))
 
         if not ret.values():
             return 0
@@ -189,6 +202,8 @@ class TeacherSubjectCycles(models.Model):
         and values list of lists, each inner list represents teachers on one
         realization. Teachers are given as a string of comma separated teacher codes.
         """
+        from friprosveta.services.cycle_rounding import rounded_teaching_credits
+
         najave = TeacherSubjectCycles.objects.filter(
             timetable_set=timetable_set, subject_code=subject_code, cycles__gt=0
         )
@@ -212,13 +227,15 @@ class TeacherSubjectCycles(models.Model):
                 # Do nothing if queryset is empty
                 if not rs:
                     continue
-                # Make all integer cycles integer type (it is decimal)
+                amounts = defaultdict(Decimal)
                 for r in rs:
-                    if r.cycles % 1 == 0:
-                        r.cycles = int(r.cycles)
+                    amounts[r.teacher_code] += r.cycles
+                rounded = rounded_teaching_credits(
+                    amounts, credits_per_cycle=2 if instruction_style[0] == 2 else 1,
+                )
                 if teachers_per_group_num == 0:
                     # Infinite teachers, one cycle
-                    assert sum([r.cycles for r in rs]) == 1, (
+                    assert sum(rounded.values()) == 1, (
                         "Percentages should sum into one for subject {0}, "
                         "lecture_type {1}, instruction style {2}".format(
                             subject_code, lecture_type, instruction_style
@@ -226,7 +243,7 @@ class TeacherSubjectCycles(models.Model):
                     )
                     # All teachers will be grouped into one big entry, since cycles are summed into 1
                     teachers_per_group_num = 1
-                entries = [[r.teacher_code, r.cycles] for r in rs]
+                entries = [[teacher_code, amount] for teacher_code, amount in sorted(rounded.items())]
                 grouped_entries = TeacherSubjectCycles.group_to_integer_cycles(entries)
 
                 groups = TeacherSubjectCycles.group_teachers(

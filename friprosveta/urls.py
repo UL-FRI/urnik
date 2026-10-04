@@ -9,6 +9,7 @@ from timetable.models import TimetableSet
 from timetable import views as timetable_views
 
 from . import (
+    cycle_views,
     preparation_run_views,
     solver_run_views,
     solver_views,
@@ -20,6 +21,8 @@ from . import (
 # from .restapi import SubjectDetailsView, SubjectsView
 
 urlpatterns = [
+    path("cycles/<slug:timetable_slug>/", cycle_views.cycle_dashboard, name="cycle_dashboard"),
+    path("cycles/<slug:timetable_slug>/<str:subject_code>/", cycle_views.course_cycles, name="course_cycles"),
     re_path(r"^$", views.default_timetable_redirect, name="default_timetable"),
     # Staff-only OR-Tools Solver Setup UI.
     re_path(

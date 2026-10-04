@@ -22,7 +22,8 @@
                         <li class="leaf"><a href="https://rezervacije.fri.uni-lj.si" target=_blank>{% trans "Reservations" %}</a></li>
                         {% if timetable_slug %}
                       <li class="leaf"><a href={% url "my_preferences" timetable_slug=timetable_slug %}>{% trans "Settings" %}</a></li>
-                      <li class="leaf"><a href={% url "subject_list" timetable_slug=timetable_slug %}>{% trans "Subjects" %}</a></li>
+                       <li class="leaf"><a href={% url "subject_list" timetable_slug=timetable_slug %}>{% trans "Subjects" %}</a></li>
+                      <li class="leaf"><a href="{% url 'cycle_dashboard' timetable_slug=timetable_slug %}">{% trans "My exercise cycles" %}</a></li>
                       <li class="leaf"><a href={% url "my_trade_requests" timetable_slug=timetable_slug %}>{% trans "Trade Requests" %}</a></li>
                           {% if user.is_staff %}
                       <li class="leaf"><a href={% url "teacher_hours" timetable_slug=timetable_slug %}>{% trans "Obremenitve" %}</a></li>

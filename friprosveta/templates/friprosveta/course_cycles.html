@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% block title %}{% trans "Exercise cycles" %} — {{ subject.name }}{% endblock %}
+{% block media %}<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{% static 'css/cycle_self_service.css' %}">{% endblock %}
+{% block body %}
+<div class="cycles-page">
+    <div class="cycle-header">
+        <p><a href="{% url 'cycle_dashboard' timetable_slug=timetable_slug %}">← {% trans "All my courses" %}</a></p>
+        <h1>{{ subject.name }}</h1>
+        <p class="cycle-subtitle">{{ subject.code }} · {{ timetable.name }}</p>
+        <nav class="cycle-nav" aria-label="{% trans 'Course sections' %}">
+            <a href="#studis-refresh">{% trans "Studis data" %}</a>
+            <a href="#teaching-summary">{% trans "Teaching summary" %}</a>
+            <a href="#propose-change">{% trans "Propose a change" %}</a>
+            <a href="#change-history">{% trans "Previews and history" %}</a>
+        </nav>
+    </div>
+
+    {% if error %}<div class="cycle-notice cycle-error" role="alert"><strong>{% trans "Action needed" %}</strong><p>{{ error }}</p></div>{% endif %}
+    {% if form %}
+    <section id="studis-refresh">
+        <h2>1. {% trans "Check Studis data" %}</h2>
+        <p>{% trans "Refresh imports this course's latest billing credits. It does not create, remove or move scheduled classes." %}</p>
+        <div class="cycle-actions">
+            <form method="post">{% csrf_token %}<button name="action" value="refresh">{% trans "Refresh this course from Studis" %}</button></form>
+            {% if config %}<span class="cycle-muted">{{ config.year }}/{{ config.year|add:1 }} · {{ config.get_semester_display }}</span>{% endif %}
+        </div>
+        {% if snapshot %}
+        <p class="cycle-muted cycle-small">{% trans "Last successful Studis check" %}: {{ snapshot.checked_at|date:'d.m.Y H:i' }}.
+            {% trans "Source revision" %}: <code>{{ snapshot.revision|slice:':12' }}</code>.</p>
+        {% else %}<p class="cycle-muted">{% trans "No Studis refresh is recorded for this course yet." %}</p>{% endif %}
+        {% for warning in source_warnings %}<div class="cycle-notice cycle-warning" role="alert">{{ warning }}</div>{% endfor %}
+    </section>
+
+    <section id="teaching-summary" class="cycle-section">
+        <h2>2. {% trans "Review your teaching" %}</h2>
+        {% for section in summary %}
+        <h3 id="activity-{{ section.activity.pk }}">{{ section.activity.get_type_display }}</h3>
+        {% if section.issue %}<div class="cycle-notice cycle-warning" role="alert">{{ section.issue }}</div>{% endif %}
+        {% for total in section.rounding %}
+        <p class="cycle-muted">{% include 'friprosveta/_cycle_style.html' with style=total.style %}:
+            {% trans "Billing credits" %}: {{ total.billing|floatformat:'-3' }} → <strong>{% trans "Scheduling cycles" %}: {{ total.cycles|floatformat:'-3' }}</strong>.</p>
+        {% endfor %}
+        <div class="cycle-table-wrap" role="region" aria-labelledby="activity-{{ section.activity.pk }}" tabindex="0">
+            <table class="cycle-table">
+                <thead><tr><th scope="col" class="cycle-name">{% trans "Teacher" context "exercise cycles" %}</th><th scope="col">{% trans "Teaching style" %}</th><th scope="col" class="cycle-number">{% trans "Billing credits" %}</th><th scope="col" class="cycle-number">{% trans "Required" %}</th><th scope="col" class="cycle-number">{% trans "Recorded" %}</th><th scope="col" class="cycle-number">{% trans "Placed" %}</th><th scope="col" class="cycle-number">{% trans "Difference" %}</th></tr></thead>
+                <tbody>{% for item in section.items %}<tr>
+                    <td>{{ item.teacher }}</td><td>{% include 'friprosveta/_cycle_style.html' with style=item.style %}</td>
+                    <td class="cycle-number" title="{{ item.billing }}">{{ item.billing|floatformat:'-3' }}</td>
+                    <td class="cycle-number" title="{{ item.entitlement }}">{{ item.entitlement|floatformat:'-3' }}</td>
+                    <td class="cycle-number">{{ item.current|floatformat:'-3' }}</td><td class="cycle-number">{{ item.scheduled|floatformat:'-3' }}</td>
+                    <td class="cycle-number{% if item.difference %} cycle-attention-number{% endif %}" title="{{ item.difference }}">{% if item.difference > 0 %}+{% endif %}{{ item.difference|floatformat:'-3' }}</td>
+                </tr>{% empty %}<tr><td colspan="7" class="cycle-table-empty">{% trans "No teaching credits in this activity." %}</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        <p class="cycle-muted cycle-small">{% trans "Positive difference: additional teaching credits are needed. Negative difference: recorded credits exceed the entitlement. Recorded but unplaced cycles can be scheduled without recreating them." %}</p>
+
+        <details class="cycle-details" open>
+            <summary>{% trans "Existing cycles and placements" %} ({{ section.cycles|length }})</summary>
+            <div class="cycle-details-body cycle-table-wrap">
+                <table class="cycle-table">
+                    <thead><tr><th scope="col">{% trans "Cycle" %}</th><th scope="col">{% trans "Teaching team" %}</th><th scope="col">{% trans "Placement" %}</th><th scope="col">{% trans "Student groups" %}</th></tr></thead>
+                    <tbody>{% for cycle in section.cycles %}<tr>
+                        <td class="cycle-nowrap">#{{ cycle.realization.pk }}</td>
+                        <td>{% for teacher in cycle.teachers %}{{ teacher }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="cycle-muted">{% trans "No teacher assigned" %}</span>{% endfor %}</td>
+                        <td class="cycle-placements">{% for allocation in cycle.placements %}<div><strong>{{ allocation.get_day_display }}</strong> {{ allocation.start }}–{{ allocation.end }}<br>{{ allocation.classroom|default:'—' }}</div>{% empty %}<span class="cycle-badge cycle-badge-attention">{% trans "Not yet scheduled" %}</span>{% endfor %}</td>
+                        <td><div class="cycle-group-list">{% for group in cycle.groups %}<span>{{ group.short_name }} <small class="cycle-muted">({{ group.size|default_if_none:'—' }})</small></span>{% empty %}<span class="cycle-muted">{% trans "No groups assigned" %}</span>{% endfor %}</div></td>
+                    </tr>{% empty %}<tr><td colspan="4" class="cycle-table-empty">{% trans "No current cycles." %}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </details>
+        {% empty %}<p class="cycle-muted">{% trans "Refresh the course to load its teaching summary." %}</p>{% endfor %}
+    </section>
+
+    <section id="propose-change" class="cycle-section">
+        <h2>3. {% trans "Propose a change" %}</h2>
+        <p>{% trans "Preview shows the affected teaching team, placement, groups and student clashes. Nothing is applied until you confirm the preview." %}</p>
+        {% if manager %}<p class="cycle-muted">{% trans "As a course manager, you can also transfer assignments and confirm shared teaching credits." %}</p>
+        {% else %}<p class="cycle-muted">{% trans "You can manage your own single-teacher cycles. Shared or fractional changes need a course manager." %}</p>{% endif %}
+        {% if snapshot %}
+        <form method="post" class="cycle-form" id="cycle-change-form">
+            {% csrf_token %}
+            {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+            {% if form.non_field_errors %}<div role="alert">{{ form.non_field_errors }}</div>{% endif %}
+            <fieldset><legend>{% trans "What should change?" %}</legend>
+                <div class="cycle-form-grid">
+                    {% include 'friprosveta/_cycle_field.html' with field=form.operation %}
+                    {% include 'friprosveta/_cycle_field.html' with field=form.activity %}
+                    {% include 'friprosveta/_cycle_field.html' with field=form.teacher %}
+                    {% include 'friprosveta/_cycle_field.html' with field=form.realization operations='schedule retire transfer' %}
+                    {% if manager %}{% include 'friprosveta/_cycle_field.html' with field=form.replacement_teacher operations='transfer' %}{% endif %}
+                </div>
+            </fieldset>
+            <fieldset data-cycle-operations="add schedule"><legend>{% trans "New placement — add or schedule only" %}</legend>
+                <p class="cycle-muted">{% trans "Choose a day, then a start time and an available room. Occupied slots and hard teacher/time conflicts are excluded." %}</p>
+                <p class="cycle-small">{% trans "All rooms in this timetable are considered, including non-preferred rooms. You decide whether the room and equipment suit your class. Group capacity and student clashes are checked at preview; availability is checked again at apply." %}</p>
+                <p id="cycle-availability-status" class="cycle-notice" role="status" aria-live="polite">{% trans "Choose a teaching type and teacher to load available placements." %}</p>
+                <div class="cycle-form-grid">
+                    {% include 'friprosveta/_cycle_field.html' with field=form.day %}
+                    {% include 'friprosveta/_cycle_field.html' with field=form.start %}
+                    {% include 'friprosveta/_cycle_field.html' with field=form.room wide=1 %}
+                </div>
+                <noscript><p class="cycle-notice cycle-warning">{% trans "Enable JavaScript to load available placement choices." %}</p></noscript>
+            </fieldset>
+            <div class="cycle-actions">
+                <button type="button" id="reload-cycle-availability" data-cycle-operations="add schedule">{% trans "Refresh available slots" %}</button>
+                <button class="cycle-primary" name="action" value="preview">{% trans "Preview change" %}</button>
+            </div>
+        </form>
+        {% else %}<p class="cycle-notice">{% trans "Refresh this course from Studis first, then return here to preview a change." %}</p>{% endif %}
+
+        {% if suggestions %}
+        <h3>{% trans "Suggested available slots" %}</h3>
+        <p>{% trans "Choose one of these day/time/room combinations in the form above, then preview the change." %}</p>
+        <div class="cycle-table-wrap">
+            <table class="cycle-table"><thead><tr><th scope="col">{% trans "Day" %}</th><th scope="col">{% trans "Start" %}</th><th scope="col">{% trans "Classroom" %}</th><th scope="col" class="cycle-number">{% trans "Capacity" %}</th><th scope="col" class="cycle-number">{% trans "Students who fit" %}</th></tr></thead>
+            <tbody>{% for slot in suggestions %}<tr><td>{{ slot.day }}</td><td>{{ slot.start }}</td><td>{{ slot.room }}</td><td class="cycle-number">{{ slot.capacity }}</td><td class="cycle-number">{{ slot.students }}</td></tr>{% endfor %}</tbody></table>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if manager and snapshot %}
+    <details class="cycle-details">
+        <summary>{% trans "Advanced: confirm teaching shares" %}</summary>
+        <div class="cycle-details-body">
+            <p>{% trans "Single/shared and demonstrator cycles sum to one credit. Two-assistant cycles sum to two. Confirm every existing teacher's share before reconciling an ambiguous cycle." %}</p>
+            {% for realization, share_form in share_forms %}
+            <details class="cycle-details"><summary>{% trans "Cycle" %} #{{ realization.pk }} — {% for teacher in realization.teachers.all %}{{ teacher }}{% if not forloop.last %}, {% endif %}{% endfor %}</summary>
+                <div class="cycle-details-body"><form method="post" class="cycle-form">
+                    {% csrf_token %}<input type="hidden" name="realization" value="{{ realization.pk }}">
+                    {{ share_form.non_field_errors }}
+                    <div class="cycle-form-grid">{% for field in share_form %}{% include 'friprosveta/_cycle_field.html' with field=field %}{% endfor %}</div>
+                    <div class="cycle-actions"><button name="action" value="preview_shares">{% trans "Preview teaching shares" %}</button></div>
+                </form></div>
+            </details>{% empty %}<p class="cycle-muted">{% trans "No existing cycles to confirm." %}</p>{% endfor %}
+        </div>
+    </details>
+    {% endif %}
+
+    <section id="change-history" class="cycle-section">
+        <h2>4. {% trans "Previews and history" %}</h2>
+        <p class="cycle-muted">{% trans "Pending previews and problems are expanded below. Open older entries to inspect their details." %}</p>
+        {% for proposal in proposals %}
+        <details class="cycle-details" id="proposal-{{ proposal.pk }}" {% if proposal.status == 'PREVIEW' or proposal.status == 'BLOCKED' or proposal.status == 'STALE' %}open{% endif %}>
+            <summary><span class="cycle-proposal-summary"><strong>{{ proposal.get_operation_display }} #{{ proposal.pk }}</strong><span class="cycle-badge cycle-badge-{{ proposal.status }}">{{ proposal.get_status_display }}</span>{% if proposal.activity %}<span>{{ proposal.activity.get_type_display }}</span>{% endif %}</span></summary>
+            <div class="cycle-details-body">
+                <div class="cycle-metadata"><span>{{ proposal.created_at|date:'d.m.Y H:i' }} · {{ proposal.requested_by }}</span><span>{% trans "Studis revision" %}: <code>{{ proposal.source_snapshot.revision|slice:':12' }}</code></span></div>
+                {% if proposal.error %}<div class="cycle-notice cycle-warning" role="alert">{{ proposal.error }}</div>{% endif %}
+                {% if proposal.plan %}
+                    {% if proposal.plan.day %}<p><strong>{% trans "Placement" %}:</strong> {{ proposal.display.day }} {{ proposal.plan.start }} · {% if proposal.display.room %}{{ proposal.display.room }}{% else %}{% trans "Room" %} #{{ proposal.plan.room }}{% endif %}</p>{% endif %}
+                    {% if proposal.plan.realization %}<p><strong>{% trans "Existing cycle" %}:</strong> #{{ proposal.plan.realization }}</p>{% endif %}
+                    {% if proposal.display.shares %}<p><strong>{% trans "Teaching team" %}:</strong>
+                        {% for share in proposal.display.shares %}{% if share.teacher %}{{ share.teacher }}{% else %}{% trans "Teacher" context "exercise cycles" %} #{{ share.teacher_id }}{% endif %} ({% trans "Teaching share" %}: {{ share.credit|floatformat:'-3' }}){% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+                    <p><strong>{% trans "Attendance changes" %}:</strong> {% trans "Groups" %}: {{ proposal.plan.groups|length }} · {% trans "Explicit student assignments" %}: {{ proposal.plan.follows|length }}.</p>
+                    {% if proposal.plan.student_metrics_before %}
+                    <div class="cycle-table-wrap cycle-metrics">
+                        <table class="cycle-table"><caption>{% trans "Student clash impact" %}</caption>
+                            <thead><tr><th scope="col">{% trans "Metric" %}</th><th scope="col" class="cycle-number">{% trans "Before" %}</th><th scope="col" class="cycle-number">{% trans "After" %}</th></tr></thead>
+                            <tbody>
+                                <tr><th scope="row">{% trans "Students with clashes" %}</th><td class="cycle-number">{{ proposal.plan.student_metrics_before.0 }}</td><td class="cycle-number">{{ proposal.plan.student_metrics_after.0 }}</td></tr>
+                                <tr><th scope="row">{% trans "Conflicting pairs" %}</th><td class="cycle-number">{{ proposal.plan.student_metrics_before.1 }}</td><td class="cycle-number">{{ proposal.plan.student_metrics_after.1 }}</td></tr>
+                                <tr><th scope="row">{% trans "Total overlap minutes" %}</th><td class="cycle-number">{{ proposal.plan.student_metrics_before.2 }}</td><td class="cycle-number">{{ proposal.plan.student_metrics_after.2 }}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
+                    {% if proposal.display.groups %}
+                    <details class="cycle-details"><summary>{% trans "Affected groups" %} ({{ proposal.display.groups|length }})</summary>
+                        <div class="cycle-details-body cycle-table-wrap"><table class="cycle-table">
+                            <thead><tr><th scope="col">{% trans "Group" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "To" %}</th></tr></thead>
+                            <tbody>{% for move in proposal.display.groups %}<tr><td>{% if move.group %}{{ move.group.short_name }}{% else %}#{{ move.group_id }}{% endif %}</td><td>{% if move.from %}{% trans "Cycle" %} #{{ move.from }}{% else %}{% trans "Unassigned" %}{% endif %}</td><td>{% if move.to %}{% trans "Cycle" %} #{{ move.to }}{% else %}{% trans "New cycle" %}{% endif %}</td></tr>{% endfor %}</tbody>
+                        </table></div>
+                    </details>
+                    {% endif %}
+                {% endif %}
+                {% if proposal.status == 'PREVIEW' %}
+                    <form method="post">{% csrf_token %}<input type="hidden" name="proposal" value="{{ proposal.pk }}">
+                        <div class="cycle-actions"><button class="cycle-primary" name="action" value="apply">{% trans "Apply this preview" %}</button><button name="action" value="cancel">{% trans "Cancel" %}</button></div>
+                    </form>
+                {% elif proposal.status == 'BLOCKED' or proposal.status == 'STALE' %}
+                    <form method="post">{% csrf_token %}<input type="hidden" name="proposal" value="{{ proposal.pk }}"><button name="action" value="cancel">{% trans "Dismiss resolved exception" %}</button></form>
+                {% endif %}
+                {% if proposal.applied_at %}<p class="cycle-muted cycle-small">{% trans "Applied" %} {{ proposal.applied_at|date:'d.m.Y H:i' }} · {{ proposal.applied_by }}</p>{% endif %}
+            </div>
+        </details>{% empty %}<p>{% trans "No changes proposed yet." %}</p>{% endfor %}
+    </section>
+    {% endif %}
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('cycle-change-form');
+    if (!form) return;
+    const operation = form.querySelector('[name="operation"]');
+    const activity = form.querySelector('[name="activity"]');
+    const teacher = form.querySelector('[name="teacher"]');
+    const realization = form.querySelector('[name="realization"]');
+    const day = form.querySelector('[name="day"]');
+    const start = form.querySelector('[name="start"]');
+    const room = form.querySelector('[name="room"]');
+    const status = document.getElementById('cycle-availability-status');
+    const reload = document.getElementById('reload-cycle-availability');
+    const preview = form.querySelector('[name="action"][value="preview"]');
+    const csrf = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+    // Submit buttons named "action" shadow HTMLFormElement.action through
+    // named-control access. Read the attribute instead of the DOM property.
+    const availabilityUrl = form.getAttribute('action') || window.location.href;
+    const words = {
+        chooseDay: "{% trans 'Select an available day' %}",
+        chooseStart: "{% trans 'Select an available start time' %}",
+        chooseRoom: "{% trans 'Select an available room' %}",
+        chooseTeam: "{% trans 'Choose a teaching type and teacher to load available placements.' %}",
+        chooseCycle: "{% trans 'Choose the existing cycle to load its available placements.' %}",
+        loading: "{% trans 'Checking available rooms and times…' %}",
+        empty: "{% trans 'No available placement matches the current teaching team and restrictions.' %}",
+        found: "{% trans 'Available time/room combinations:' %}",
+        failed: "{% trans 'Could not load availability. Refresh the available slots and try again.' %}",
+        changed: "{% trans 'The previous placement is no longer available. Choose a new day, time and room.' %}",
+    };
+    let slots = [];
+    let generation = 0;
+    let controller = null;
+    const needsPlacement = () => ['add', 'schedule'].includes(operation.value);
+    const initialPlacement = {day: day.value, start: start.value, room: room.value};
+    const resetSelect = (select, placeholder) => {
+        select.replaceChildren(new Option(placeholder, ''));
+        select.value = '';
+        select.disabled = true;
+    };
+    const updatePreview = () => {
+        preview.disabled = needsPlacement() && !(day.value && start.value && room.value);
+    };
+    const clearPlacement = () => {
+        resetSelect(day, words.chooseDay);
+        resetSelect(start, words.chooseStart);
+        resetSelect(room, words.chooseRoom);
+        updatePreview();
+    };
+    const message = (text, error = false) => {
+        status.textContent = text;
+        status.classList.toggle('cycle-error', error);
+    };
+
+    function populateRooms(selectedRoom = '') {
+        resetSelect(room, words.chooseRoom);
+        const rooms = new Map(slots.filter(slot => slot.day === day.value && slot.start === start.value)
+            .map(slot => [String(slot.room_id), slot]));
+        for (const [id, slot] of rooms) {
+            const option = new Option(slot.room_label, id);
+            option.title = `${slot.room_name} (${slot.capacity})`;
+            room.appendChild(option);
+        }
+        room.disabled = !rooms.size;
+        room.required = needsPlacement();
+        if (rooms.has(selectedRoom)) room.value = selectedRoom;
+        updatePreview();
+    }
+    function populateStarts(selectedStart = '', selectedRoom = '') {
+        resetSelect(start, words.chooseStart);
+        resetSelect(room, words.chooseRoom);
+        const times = [...new Set(slots.filter(slot => slot.day === day.value).map(slot => slot.start))];
+        times.forEach(time => start.appendChild(new Option(time, time)));
+        start.disabled = !times.length;
+        start.required = needsPlacement();
+        if (times.includes(selectedStart)) start.value = selectedStart;
+        if (start.value) populateRooms(selectedRoom);
+        updatePreview();
+    }
+
+    function updateSections() {
+        form.querySelectorAll('[data-cycle-operations]').forEach(section => {
+            const active = section.dataset.cycleOperations.split(' ').includes(operation.value);
+            section.hidden = !active;
+            section.querySelectorAll('input, select, textarea').forEach(input => {
+                if (!['day', 'start', 'room'].includes(input.name)) input.disabled = !active;
+            });
+            if (section.tagName === 'BUTTON') section.disabled = !active;
+        });
+    }
+
+    async function loadAvailability(previous = null) {
+        const requestGeneration = ++generation;
+        if (controller) controller.abort();
+        controller = new AbortController();
+        slots = [];
+        clearPlacement();
+        updateSections();
+        if (!needsPlacement()) return;
+        if (!activity.value || !teacher.value) { message(words.chooseTeam); return; }
+        if (operation.value === 'schedule' && !realization.value) { message(words.chooseCycle); return; }
+        const data = new FormData();
+        data.set('action', 'available_slots');
+        data.set('operation', operation.value);
+        data.set('activity', activity.value);
+        data.set('teacher', teacher.value);
+        if (operation.value === 'schedule') data.set('realization', realization.value);
+        message(words.loading);
+        try {
+            const response = await fetch(availabilityUrl, {
+                method: 'POST', body: data, signal: controller.signal,
+                headers: {'X-CSRFToken': csrf},
+            });
+            const result = await response.json().catch(() => null);
+            if (requestGeneration !== generation) return;
+            if (!response.ok || !result || !Array.isArray(result.slots)) {
+                throw new Error(result && result.error || words.failed);
+            }
+            slots = result.slots || [];
+            const days = new Map(slots.map(slot => [slot.day, slot.day_label]));
+            for (const [code, label] of days) day.appendChild(new Option(label, code));
+            day.disabled = !days.size;
+            day.required = needsPlacement();
+            message(slots.length ? `${words.found} ${slots.length}` : words.empty);
+            if (previous && days.has(previous.day)) {
+                day.value = previous.day;
+                populateStarts(previous.start, previous.room);
+            }
+            if (previous && previous.day && previous.start && previous.room &&
+                !(day.value === previous.day && start.value === previous.start && room.value === previous.room)) {
+                message(words.changed);
+            }
+            updatePreview();
+        } catch (error) {
+            if (requestGeneration !== generation || error.name === 'AbortError') return;
+            clearPlacement();
+            message(error.message || words.failed, true);
+        }
+    }
+    for (const field of [operation, activity, teacher, realization]) {
+        field.addEventListener('change', () => loadAvailability());
+    }
+    day.addEventListener('change', () => populateStarts());
+    start.addEventListener('change', () => populateRooms());
+    room.addEventListener('change', updatePreview);
+    reload.addEventListener('click', () => loadAvailability({day: day.value, start: start.value, room: room.value}));
+    loadAvailability(initialPlacement);
+});
+</script>
+{% endblock %}

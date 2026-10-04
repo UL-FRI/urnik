@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from friprosveta.models import Student, StudentEnrollment, Study, Subject, Timetable
 from friprosveta.studis import Najave, Sifranti, Studenti, Studij
@@ -108,12 +109,9 @@ Year is the first part in current studijsko leto 2014/2015 -> 2014."""
             preenrolment=options["preenrolment"],
         )
 
+        if not isinstance(self.students, list) or not self.students:
+            raise ValueError('Studis returned no student enrollments; existing local enrollments were kept.')
         self.stdout.write("got {} student enrollments".format(len(self.students)))
-
-        import pickle
-
-        with open("students_data.pickle", "wb") as f:
-            pickle.dump(self.students, f)
 
         self.enrollment_types = sifranti.get_tipi_vpisa()
         self.izredni_studij_id = sifranti.get_nacini_studija_izredni_studij_id
@@ -125,7 +123,8 @@ Year is the first part in current studijsko leto 2014/2015 -> 2014."""
         self.studijsko_drevo = {(e["id"], e["type"]): e for e in studijsko_drevo}
         # self.stderr.write("{}".format(self.studijsko_drevo))
         self.padstudy = Study.objects.get(short_name="PAD")
-        self.enrol_students(timetable)
+        with transaction.atomic():
+            self.enrol_students(timetable)
         # regular_studies_subjects = self.getRegularSubjects(timetable)
         # Commented out by Gregor, not needed on UniTime
         # crossections.fixRegularSubjectsEnrollments(

@@ -1,0 +1,74 @@
+/* Course cycle self-service, using Urnik's existing palette and page shell. */
+.cycles-page { font: 13px/1.5 Arial, Helvetica, sans-serif; color: #4d4d4d; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#container:has(.cycles-page) { min-width: 0; }
+.cycles-page h1 { line-height: 1.25; margin: 5px 0 8px; }
+.cycles-page h2 { margin: 24px 0 10px; padding: 0; }
+.cycles-page h3 { margin: 16px 0 8px; }
+.cycles-page p { margin: 0 0 10px; }
+.cycles-page a { color: #ac0e02; }
+.cycles-page .cycle-muted { color: #717171; }
+.cycles-page .cycle-small { font-size: .9em; }
+.cycles-page .cycle-header { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid #ccc; }
+.cycles-page .cycle-subtitle { font-size: 1.05em; }
+.cycles-page .cycle-nav { display: flex; gap: 8px 20px; flex-wrap: wrap; margin: 12px 0; }
+.cycles-page .cycle-workflow { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 14px 0 20px; }
+.cycles-page .cycle-workflow > div { flex: 1 1 200px; }
+.cycles-page .cycle-workflow strong { color: #2b4f89; display: block; }
+.cycles-page .cycle-workflow p { margin: 3px 0 0; }
+.cycles-page .cycle-term { background: #f4f4f4; border-left: 3px solid #2b4f89; padding: 9px 12px; }
+.cycles-page .cycle-notice { margin: 12px 0; padding: 9px 12px; border: 1px solid #ddd; border-left: 3px solid #2b4f89; }
+.cycles-page .cycle-error { border-left-color: #ac0e02; background: #fcf5f4; }
+.cycles-page .cycle-warning { border-left-color: #a36b14; background: #fcfaf3; }
+.cycles-page .cycle-success { border-left-color: #44724d; background: #f5f9f5; }
+.cycles-page .cycle-notice > :last-child { margin-bottom: 0; }
+.cycles-page .cycle-badge { display: inline-block; padding: 2px 7px; font: bold 12px/1.4 Arial, Helvetica, sans-serif; border: 1px solid #ddd; background: #f4f4f4; white-space: nowrap; }
+.cycles-page .cycle-badge-ready, .cycles-page .cycle-badge-APPLIED { color: #315f39; background: #edf5ed; border-color: #b8cdb8; }
+.cycles-page .cycle-badge-refresh, .cycles-page .cycle-badge-PREVIEW { color: #2b4f89; background: #edf2f7; border-color: #c5d2e2; }
+.cycles-page .cycle-badge-attention, .cycles-page .cycle-badge-BLOCKED, .cycles-page .cycle-badge-STALE { color: #82520a; background: #fcf6e8; border-color: #dacba8; }
+.cycles-page .cycle-table-wrap { max-width: 100%; overflow-x: auto; margin: 10px 0 16px; }
+.cycles-page .cycle-table { width: 100%; margin: 0; border-collapse: collapse; }
+.cycles-page .cycle-table th { padding: 9px 10px; text-align: left; vertical-align: bottom; color: #2b4f89; background: #edf0f4; font-weight: bold; border-bottom: 1px solid #b9c5d2; }
+.cycles-page .cycle-table td { padding: 9px 10px; vertical-align: top; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
+.cycles-page .cycle-table tbody tr:nth-child(even) { background: #f8f8f8; }
+.cycles-page .cycle-table .cycle-number { text-align: right; font-variant-numeric: tabular-nums; }
+.cycles-page .cycle-table .cycle-name { min-width: 160px; }
+.cycles-page .cycle-table .cycle-nowrap { white-space: nowrap; }
+.cycles-page .cycle-table .cycle-table-empty { padding: 18px 10px; color: #717171; }
+.cycles-page .cycle-attention-number { color: #ac0e02; font-weight: bold; }
+.cycles-page .cycle-list { list-style: disc; margin: 5px 0 0; padding-left: 18px; }
+.cycles-page .cycle-list li { margin: 3px 0; }
+.cycles-page .cycle-placements > div + div { margin-top: 5px; }
+.cycles-page .cycle-group-list { display: flex; gap: 4px 12px; flex-wrap: wrap; }
+.cycles-page .cycle-group-list span { overflow-wrap: anywhere; }
+.cycles-page details.cycle-details { margin: 12px 0; border: 1px solid #ddd; }
+.cycles-page details.cycle-details > summary { padding: 9px 12px; color: #2b4f89; cursor: pointer; background: #f5f5f5; font-weight: bold; }
+.cycles-page .cycle-details-body { padding: 12px; }
+.cycles-page .cycle-form { margin: 14px 0; }
+.cycles-page .cycle-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.cycles-page .cycle-field { min-width: 0; }
+.cycles-page .cycle-field label { display: block; margin: 0 0 5px; font-weight: bold; }
+.cycles-page .cycle-field select, .cycles-page .cycle-field input, .cycles-page .cycle-field textarea { box-sizing: border-box; max-width: 100%; width: 100%; padding: 6px 8px; font: inherit; border: 1px solid #aaa; background: #fff; color: #333; }
+.cycles-page select { min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.cycles-page .cycle-field input[type="checkbox"] { width: auto; }
+.cycles-page .cycle-field .helptext { display: block; margin-top: 4px; font-size: .9em; color: #717171; }
+.cycles-page .errorlist { color: #ac0e02; list-style: disc; margin: 5px 0 8px; padding-left: 18px; }
+.cycles-page .cycle-field-wide { grid-column: 1 / -1; }
+.cycles-page fieldset { margin: 14px 0; padding: 12px; border: 1px solid #ddd; }
+.cycles-page legend { padding: 0 6px; color: #2b4f89; font-weight: bold; }
+.cycles-page .cycle-actions { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.cycles-page button, .cycles-page a.cycle-button { display: inline-block; padding: 6px 12px; border: 1px solid #aaa; background: #efefef; color: #333; font: inherit; cursor: pointer; text-decoration: none; }
+.cycles-page button, .cycles-page a.cycle-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cycles-page button:hover, .cycles-page a.cycle-button:hover { background: #e4e4e4; }
+.cycles-page button.cycle-primary { background: #2b4f89; color: #fff; border-color: #2b4f89; }
+.cycles-page button.cycle-primary:hover { background: #213f6d; }
+.cycles-page button.cycle-danger { color: #ac0e02; }
+.cycles-page a:focus-visible, .cycles-page button:focus-visible, .cycles-page input:focus-visible, .cycles-page select:focus-visible, .cycles-page summary:focus-visible { outline: 2px solid #2b4f89; outline-offset: 2px; }
+.cycles-page .cycle-section { margin: 20px 0; padding-top: 5px; border-top: 1px solid #ccc; }
+.cycles-page .cycle-proposal-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.cycles-page .cycle-metadata { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: .9em; color: #717171; margin: 8px 0 12px; }
+.cycles-page .cycle-metrics { max-width: 620px; }
+.cycles-page [hidden] { display: none; }
+@media (max-width: 800px) {
+    .cycles-page .cycle-form-grid { grid-template-columns: 1fr; }
+    .cycles-page .cycle-field-wide { grid-column: auto; }
+}

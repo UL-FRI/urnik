@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% block title %}{% trans "My exercise cycles" %}{% endblock %}
+{% block media %}<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{% static 'css/cycle_self_service.css' %}">{% endblock %}
+{% block body %}
+<div class="cycles-page">
+    <div class="cycle-header">
+        <h1>{% trans "My exercise cycles" %}</h1>
+        <p class="cycle-subtitle">{{ timetable.name }}</p>
+        <p>{% trans "Check your teaching entitlement, review differences and update only the cycles that need changing." %}</p>
+    </div>
+
+    <div class="cycle-workflow" aria-label="{% trans 'Course cycle workflow' %}">
+        <div><strong>1. {% trans "Refresh from Studis" %}</strong><p>{% trans "Open a course and fetch its current billing credits. Existing placements stay in place." %}</p></div>
+        <div><strong>2. {% trans "Review and preview" %}</strong><p>{% trans "Compare required and scheduled cycles. Preview a proposed change before applying it." %}</p></div>
+        <div><strong>3. {% trans "Apply the preview" %}</strong><p>{% trans "Only the confirmed change is applied. Other placements are preserved." %}</p></div>
+    </div>
+
+    {% if config %}
+    <p class="cycle-term"><strong>{% trans "Studis term" %}:</strong> {{ config.year }}/{{ config.year|add:1 }} · {{ config.get_semester_display }}
+        <span class="cycle-muted">· {% trans "Timetable set" %}: {{ config.timetable_set }}</span></p>
+    {% else %}
+    <div class="cycle-notice cycle-warning"><strong>{% trans "Studis term is not configured" %}</strong>
+        <p>{% trans "An operator must configure this timetable's Studis term before courses can be refreshed." %}</p></div>
+    {% endif %}
+
+    {% if user.is_staff %}
+    <details class="cycle-details" {% if not config or settings_form.errors %}open{% endif %}>
+        <summary>{% trans "Studis term settings" %}</summary>
+        <div class="cycle-details-body">
+            <p class="cycle-muted">{% trans "Choose the authoritative academic year, semester and timetable set used by this workflow." %}</p>
+            <form method="post" class="cycle-form">
+                {% csrf_token %}
+                {{ settings_form.non_field_errors }}
+                <div class="cycle-form-grid">
+                    {% for field in settings_form %}{% include 'friprosveta/_cycle_field.html' with field=field %}{% endfor %}
+                </div>
+                <div class="cycle-actions"><button type="submit">{% trans "Save term binding" %}</button></div>
+            </form>
+        </div>
+    </details>
+    {% endif %}
+
+    <h2>{% trans "Your courses" %}</h2>
+    {% if needs_refresh or needs_attention %}
+    <p class="cycle-muted">{% if needs_refresh %}{% trans "Courses awaiting refresh" %}: {{ needs_refresh }}{% endif %}{% if needs_refresh and needs_attention %} · {% endif %}{% if needs_attention %}{% trans "Courses needing review" %}: {{ needs_attention }}{% endif %}</p>
+    {% endif %}
+    <div class="cycle-table-wrap">
+        <table class="cycle-table">
+            <thead><tr><th scope="col">{% trans "Course" %}</th><th scope="col">{% trans "Status / next step" %}</th><th scope="col">{% trans "Last Studis check" %}</th><th scope="col">{% trans "Actions" %}</th></tr></thead>
+            <tbody>
+            {% for row in course_rows %}
+                <tr>
+                    <td class="cycle-name"><a href="{% url 'course_cycles' timetable_slug=timetable_slug subject_code=row.subject.code %}"><strong>{{ row.subject.name }}</strong></a><br><span class="cycle-muted">{{ row.subject.code }}</span></td>
+                    <td>
+                        {% if row.status == 'refresh' %}
+                            <span class="cycle-badge cycle-badge-refresh">{% trans "Refresh needed" %}</span>
+                            <p class="cycle-small">{% trans "Open this course and refresh its data from Studis." %}</p>
+                        {% elif row.status == 'attention' %}
+                            <span class="cycle-badge cycle-badge-attention">{% trans "Review required" %}</span>
+                            <ul class="cycle-list cycle-small">{% for issue in row.issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+                        {% elif row.status == 'unconfigured' %}
+                            <span class="cycle-badge">{% trans "Term not configured" %}</span>
+                        {% else %}
+                            <span class="cycle-badge cycle-badge-ready">{% trans "Up to date" %}</span>
+                            <p class="cycle-small">{% trans "Imported entitlement matches the recorded and scheduled cycles." %}</p>
+                        {% endif %}
+                    </td>
+                    <td class="cycle-nowrap">{% if row.checked_at %}{{ row.checked_at|date:'d.m.Y H:i' }}{% else %}<span class="cycle-muted">{% trans "Not checked yet" %}</span>{% endif %}</td>
+                    <td><a class="cycle-button" href="{% url 'course_cycles' timetable_slug=timetable_slug subject_code=row.subject.code %}">{% trans "Open course" %}</a></td>
+                </tr>
+            {% empty %}<tr><td colspan="4" class="cycle-table-empty">{% trans "No assigned courses." %}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2>{% trans "Blocked or stale proposals" %}</h2>
+    <p class="cycle-muted">{% trans "These are previously previewed changes that need attention, separate from courses awaiting their first refresh." %}</p>
+    {% if exceptions %}
+    <div class="cycle-table-wrap">
+        <table class="cycle-table">
+            <thead><tr><th scope="col">{% trans "Course" %}</th><th scope="col">{% trans "Change" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col">{% trans "Reason" %}</th></tr></thead>
+            <tbody>{% for proposal in exceptions %}<tr>
+                <td><a href="{% url 'course_cycles' timetable_slug=timetable_slug subject_code=proposal.subject.code %}#proposal-{{ proposal.pk }}">{{ proposal.subject.name }}</a></td>
+                <td>{{ proposal.get_operation_display }} #{{ proposal.pk }}<br><span class="cycle-muted cycle-small">{{ proposal.requested_by }}</span></td>
+                <td><span class="cycle-badge cycle-badge-{{ proposal.status }}">{{ proposal.get_status_display }}</span></td>
+                <td>{{ proposal.error }}</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<p>{% trans "No blocked or stale proposals." %}</p>{% endif %}
+</div>
+{% endblock %}

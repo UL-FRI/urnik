@@ -21,6 +21,7 @@ from .scheduling_windows import (
     SCHEDULING_WINDOW_END_CHOICES,
     TeacherSchedulingWindow,
 )
+from .cycle_models import CycleChangeProposal, CycleReconciliationSettings, ExerciseCycleMetadata
 
 logger = logging.getLogger(__name__)
 
