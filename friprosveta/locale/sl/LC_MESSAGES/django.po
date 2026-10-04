@@ -3,16 +3,15 @@
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
-#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: PACKAGE VERSION\n"
+"Project-Id-Version: URNIK\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2017-08-24 15:18+0200\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
+"PO-Revision-Date: 2026-10-04 12:00+0200\n"
+"Last-Translator: URNIK maintainers\n"
+"Language-Team: Slovenian\n"
+"Language: sl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -298,3 +297,1072 @@ msgstr "Geslo:"
 
 #~ msgid "English"
 #~ msgstr "Angleško"
+
+# Exercise-cycle self-service and incremental late-enrollment preparation.
+msgid "My exercise cycles"
+msgstr "Moji cikli vaj"
+
+msgid "Exercise cycles"
+msgstr "Cikli vaj"
+
+msgid "Check your teaching entitlement, review differences and update only the cycles that need changing."
+msgstr "Preverite predvideni obseg izvedbe, preglejte razlike in spremenite le cikle, pri katerih je sprememba potrebna."
+
+msgid "Course cycle workflow"
+msgstr "Postopek urejanja ciklov predmeta"
+
+msgid "Refresh from Studis"
+msgstr "Osveži iz Studisa"
+
+msgid "Open a course and fetch its current billing credits. Existing placements stay in place."
+msgstr "Odprite predmet in pridobite njegove trenutne obračunske deleže. Obstoječe razporeditve ostanejo nespremenjene."
+
+msgid "Review and preview"
+msgstr "Pregled in predogled"
+
+msgid "Compare required and scheduled cycles. Preview a proposed change before applying it."
+msgstr "Primerjajte predvidene in razporejene cikle. Pred uveljavitvijo si oglejte predogled predlagane spremembe."
+
+msgid "Apply the preview"
+msgstr "Uveljavi spremembo"
+
+msgid "Only the confirmed change is applied. Other placements are preserved."
+msgstr "Uveljavi se samo potrjena sprememba. Druge razporeditve se ohranijo."
+
+msgid "Studis term"
+msgstr "Obdobje v Studisu"
+
+msgid "Timetable set"
+msgstr "Nabor urnikov"
+
+msgid "Studis term is not configured"
+msgstr "Obdobje v Studisu ni nastavljeno"
+
+msgid "An operator must configure this timetable's Studis term before courses can be refreshed."
+msgstr "Pred osveževanjem predmetov mora skrbnik za ta urnik nastaviti obdobje v Studisu."
+
+msgid "Studis term settings"
+msgstr "Nastavitve obdobja v Studisu"
+
+msgid "Choose the authoritative academic year, semester and timetable set used by this workflow."
+msgstr "Izberite študijsko leto, semester in nabor urnikov, ki veljajo za ta postopek."
+
+msgid "Save term binding"
+msgstr "Shrani povezavo z obdobjem"
+
+msgid "Academic year starts in"
+msgstr "Začetno leto študijskega leta"
+
+msgid "For 2026/2027, enter 2026."
+msgstr "Za študijsko leto 2026/2027 vnesite 2026."
+
+msgid "Semester"
+msgstr "Semester"
+
+msgid "Your courses"
+msgstr "Vaši predmeti"
+
+msgid "Courses awaiting refresh"
+msgstr "Predmeti za osvežitev"
+
+msgid "Courses needing review"
+msgstr "Predmeti za pregled"
+
+msgid "Course"
+msgstr "Predmet"
+
+msgid "Status / next step"
+msgstr "Stanje / naslednji korak"
+
+msgid "Last Studis check"
+msgstr "Zadnje preverjanje v Studisu"
+
+msgid "Actions"
+msgstr "Dejanja"
+
+msgid "Refresh needed"
+msgstr "Potrebna osvežitev"
+
+msgid "Open this course and refresh its data from Studis."
+msgstr "Odprite predmet in osvežite njegove podatke iz Studisa."
+
+msgid "Review required"
+msgstr "Potreben pregled"
+
+msgid "Term not configured"
+msgstr "Obdobje ni nastavljeno"
+
+msgid "Up to date"
+msgstr "Usklajeno"
+
+msgid "Imported entitlement matches the recorded and scheduled cycles."
+msgstr "Uvoženi obseg izvedbe se ujema z evidentiranimi in razporejenimi cikli."
+
+msgid "Not checked yet"
+msgstr "Še ni preverjeno"
+
+msgid "Open course"
+msgstr "Odpri predmet"
+
+msgid "No assigned courses."
+msgstr "Nimate dodeljenih predmetov."
+
+msgid "Blocked or stale proposals"
+msgstr "Blokirani ali zastareli predlogi"
+
+msgid "These are previously previewed changes that need attention, separate from courses awaiting their first refresh."
+msgstr "To so že pripravljeni predlogi sprememb, ki potrebujejo pregled. Ločeni so od predmetov, ki še čakajo na prvo osvežitev."
+
+msgid "Change"
+msgstr "Sprememba"
+
+msgid "No blocked or stale proposals."
+msgstr "Ni blokiranih ali zastarelih predlogov."
+
+msgid "All my courses"
+msgstr "Vsi moji predmeti"
+
+msgid "Course sections"
+msgstr "Razdelki predmeta"
+
+msgid "Studis data"
+msgstr "Podatki iz Studisa"
+
+msgid "Teaching summary"
+msgstr "Pregled izvedbe"
+
+msgid "Propose a change"
+msgstr "Predlagaj spremembo"
+
+msgid "Previews and history"
+msgstr "Predogledi in zgodovina"
+
+msgid "Action needed"
+msgstr "Potreben ukrep"
+
+msgid "Check Studis data"
+msgstr "Preverite podatke iz Studisa"
+
+msgid "Refresh imports this course's latest billing credits. It does not create, remove or move scheduled classes."
+msgstr "Osvežitev uvozi najnovejše obračunske deleže tega predmeta. Ne ustvari, odstrani ali premakne razporejenih terminov."
+
+msgid "Refresh this course from Studis"
+msgstr "Osveži ta predmet iz Studisa"
+
+msgid "Last successful Studis check"
+msgstr "Zadnje uspešno preverjanje v Studisu"
+
+msgid "Source revision"
+msgstr "Različica izvornih podatkov"
+
+msgid "No Studis refresh is recorded for this course yet."
+msgstr "Za ta predmet še ni zabeležene osvežitve iz Studisa."
+
+msgid "Review your teaching"
+msgstr "Preglejte svojo izvedbo"
+
+msgid "Billing credits"
+msgstr "Obračunski deleži"
+
+msgid "Scheduling cycles"
+msgstr "Cikli za razporeditev"
+
+msgctxt "exercise cycles"
+msgid "Teacher"
+msgstr "Izvajalec"
+
+msgid "Teaching style"
+msgstr "Način izvedbe"
+
+msgid "Required"
+msgstr "Predvideno"
+
+msgid "Recorded"
+msgstr "Evidentirano"
+
+msgid "Placed"
+msgstr "Razporejeno"
+
+msgid "Difference"
+msgstr "Razlika"
+
+msgid "No teaching credits in this activity."
+msgstr "Za to dejavnost ni učnih deležev."
+
+msgid "Positive difference: additional teaching credits are needed. Negative difference: recorded credits exceed the entitlement. Recorded but unplaced cycles can be scheduled without recreating them."
+msgstr "Pozitivna razlika pomeni, da manjkajo učni deleži. Negativna razlika pomeni, da evidentirani deleži presegajo predvideni obseg. Evidentirane, a nerazporejene cikle lahko razporedite brez ponovnega ustvarjanja."
+
+msgid "Existing cycles and placements"
+msgstr "Obstoječi cikli in razporeditve"
+
+msgid "Cycle"
+msgstr "Cikel"
+
+msgid "Teaching team"
+msgstr "Izvajalska ekipa"
+
+msgid "Placement"
+msgstr "Razporeditev"
+
+msgid "Student groups"
+msgstr "Skupine študentov"
+
+msgid "No teacher assigned"
+msgstr "Izvajalec še ni dodeljen"
+
+msgid "Not yet scheduled"
+msgstr "Še ni razporejeno"
+
+msgid "No groups assigned"
+msgstr "Skupine še niso dodeljene"
+
+msgid "No current cycles."
+msgstr "Ni obstoječih ciklov."
+
+msgid "Refresh the course to load its teaching summary."
+msgstr "Osvežite predmet, da se prikaže pregled izvedbe."
+
+msgid "Preview shows the affected teaching team, placement, groups and student clashes. Nothing is applied until you confirm the preview."
+msgstr "Predogled prikaže vključeno izvajalsko ekipo, razporeditev, skupine in prekrivanja za študente. Sprememba se uveljavi šele, ko potrdite predogled."
+
+msgid "As a course manager, you can also transfer assignments and confirm shared teaching credits."
+msgstr "Kot vodja predmeta lahko tudi prenesete izvedbo na drugega izvajalca in potrdite deljene učne deleže."
+
+msgid "You can manage your own single-teacher cycles. Shared or fractional changes need a course manager."
+msgstr "Urejate lahko svoje cikle z enim izvajalcem. Deljene izvedbe in spremembe delnih deležev mora urediti vodja predmeta."
+
+msgid "What should change?"
+msgstr "Kaj želite spremeniti?"
+
+msgid "Operation"
+msgstr "Vrsta spremembe"
+
+msgid "Add missing cycle"
+msgstr "Dodaj manjkajoči cikel"
+
+msgid "Schedule existing cycle"
+msgstr "Razporedi obstoječi cikel"
+
+msgid "Retire surplus cycle"
+msgstr "Ukini odvečni cikel"
+
+msgid "Transfer teaching assignment"
+msgstr "Prenesi izvedbo na drugega izvajalca"
+
+msgid "Teaching type / activity"
+msgstr "Vrsta izvedbe / dejavnost"
+
+msgid "Existing cycle"
+msgstr "Obstoječi cikel"
+
+msgid "Replacement teacher"
+msgstr "Novi izvajalec"
+
+msgid "Start time"
+msgstr "Začetek"
+
+msgid "Classroom"
+msgstr "Prostor"
+
+msgid "No room"
+msgstr "Brez prostora"
+
+msgid "Select an existing cycle."
+msgstr "Izberite obstoječi cikel."
+
+msgid "Select a replacement teacher."
+msgstr "Izberite novega izvajalca."
+
+msgid "Single/fractional"
+msgstr "En izvajalec / deljeni deleži"
+
+msgid "Single / shared"
+msgstr "En izvajalec / deljen cikel"
+
+msgid "Two assistants"
+msgstr "Dva asistenta"
+
+msgid "With demonstrator"
+msgstr "Z demonstratorjem"
+
+msgid "New placement — add or schedule only"
+msgstr "Nova razporeditev — pri dodajanju ali razporejanju"
+
+msgid "Choose a day, then a start time and an available room. Occupied slots and hard teacher/time conflicts are excluded."
+msgstr "Izberite dan, nato začetni čas in razpoložljiv prostor. Zasedeni termini in termini, ki kršijo obvezne časovne omejitve izvajalcev, so izločeni."
+
+msgid "All rooms in this timetable are considered, including non-preferred rooms. You decide whether the room and equipment suit your class. Group capacity and student clashes are checked at preview; availability is checked again at apply."
+msgstr "Upoštevajo se vsi prostori v tem urniku, tudi tisti, ki niso prednostno določeni za dejavnost. Primernost prostora in opreme presodite sami. Predogled preveri zmogljivost skupin in prekrivanja študentov; ob uveljavitvi se razpoložljivost preveri ponovno."
+
+msgid "Choose a teaching type and teacher to load available placements."
+msgstr "Izberite vrsto izvedbe in izvajalca, da se prikažejo razpoložljive razporeditve."
+
+msgid "Enable JavaScript to load available placement choices."
+msgstr "Za prikaz razpoložljivih razporeditev omogočite JavaScript."
+
+msgid "Refresh available slots"
+msgstr "Osveži razpoložljive termine"
+
+msgid "Preview change"
+msgstr "Predogled spremembe"
+
+msgid "Refresh this course from Studis first, then return here to preview a change."
+msgstr "Najprej osvežite predmet iz Studisa, nato se vrnite sem in pripravite predogled spremembe."
+
+msgid "Suggested available slots"
+msgstr "Predlagani razpoložljivi termini"
+
+msgid "Choose one of these day/time/room combinations in the form above, then preview the change."
+msgstr "V zgornjem obrazcu izberite eno od teh kombinacij dneva, časa in prostora, nato pripravite predogled spremembe."
+
+msgid "Start"
+msgstr "Začetek"
+
+msgid "Capacity"
+msgstr "Zmogljivost"
+
+msgid "Students who fit"
+msgstr "Študenti, ki jih je mogoče vključiti"
+
+msgid "Advanced: confirm teaching shares"
+msgstr "Napredno: potrditev učnih deležev"
+
+msgid "Single/shared and demonstrator cycles sum to one credit. Two-assistant cycles sum to two. Confirm every existing teacher's share before reconciling an ambiguous cycle."
+msgstr "Deleži pri ciklih z enim izvajalcem, deljenih ciklih in ciklih z demonstratorjem seštejejo v en učni delež. Pri izvedbi z dvema asistentoma seštejejo v dva. Pred usklajevanjem nejasnega cikla potrdite delež vsakega obstoječega izvajalca."
+
+msgid "Preview teaching shares"
+msgstr "Predogled učnih deležev"
+
+msgid "No existing cycles to confirm."
+msgstr "Ni obstoječih ciklov za potrditev."
+
+msgid "Pending previews and problems are expanded below. Open older entries to inspect their details."
+msgstr "Čakajoči predogledi in težave so prikazani spodaj. Za ogled podrobnosti odprite starejše vnose."
+
+msgid "Studis revision"
+msgstr "Različica podatkov iz Studisa"
+
+msgid "Teaching share"
+msgstr "Učni delež"
+
+msgid "Attendance changes"
+msgstr "Spremembe dodelitve študentov"
+
+msgid "Explicit student assignments"
+msgstr "Neposredne dodelitve študentov"
+
+msgid "Student clash impact"
+msgstr "Vpliv na prekrivanja študentov"
+
+msgid "Metric"
+msgstr "Kazalnik"
+
+msgid "Before"
+msgstr "Pred spremembo"
+
+msgid "After"
+msgstr "Po spremembi"
+
+msgid "Students with clashes"
+msgstr "Študenti s prekrivanji"
+
+msgid "Conflicting pairs"
+msgstr "Pari terminov, ki se prekrivajo"
+
+msgid "Total overlap minutes"
+msgstr "Skupno število minut prekrivanja"
+
+msgid "Affected groups"
+msgstr "Vključene skupine"
+
+msgid "Group"
+msgstr "Skupina"
+
+msgid "From"
+msgstr "Iz"
+
+msgid "To"
+msgstr "V"
+
+msgid "Unassigned"
+msgstr "Nedodeljeno"
+
+msgid "New cycle"
+msgstr "Novi cikel"
+
+msgid "Apply this preview"
+msgstr "Uveljavi spremembo"
+
+msgid "Dismiss resolved exception"
+msgstr "Zaključi rešeno težavo"
+
+msgid "No changes proposed yet."
+msgstr "Spremembe še niso predlagane."
+
+msgid "Add"
+msgstr "Dodajanje"
+
+msgid "Schedule existing"
+msgstr "Razporeditev obstoječega cikla"
+
+msgid "Retire"
+msgstr "Ukinitev"
+
+msgid "Transfer"
+msgstr "Prenos izvedbe"
+
+msgid "Confirm shares"
+msgstr "Potrditev deležev"
+
+msgid "Preview"
+msgstr "Predogled"
+
+msgid "Applied"
+msgstr "Uveljavljeno"
+
+msgid "Blocked"
+msgstr "Blokirano"
+
+msgid "Stale"
+msgstr "Zastarelo"
+
+msgid "Cancelled"
+msgstr "Preklicano"
+
+msgid "Select an available day"
+msgstr "Izberite razpoložljiv dan"
+
+msgid "Select an available start time"
+msgstr "Izberite razpoložljiv začetni čas"
+
+msgid "Select an available room"
+msgstr "Izberite razpoložljiv prostor"
+
+msgid "Choose the existing cycle to load its available placements."
+msgstr "Izberite obstoječi cikel, da se prikažejo njegove razpoložljive razporeditve."
+
+msgid "Checking available rooms and times…"
+msgstr "Preverjanje razpoložljivih prostorov in terminov …"
+
+msgid "No available placement matches the current teaching team and restrictions."
+msgstr "Za izbrano izvajalsko ekipo in omejitve ni razpoložljive razporeditve."
+
+msgid "Available time/room combinations:"
+msgstr "Razpoložljive kombinacije termina in prostora:"
+
+msgid "Could not load availability. Refresh the available slots and try again."
+msgstr "Razpoložljivosti ni bilo mogoče pridobiti. Osvežite razpoložljive termine in poskusite ponovno."
+
+msgid "The previous placement is no longer available. Choose a new day, time and room."
+msgstr "Prejšnja razporeditev ni več na voljo. Izberite nov dan, čas in prostor."
+
+msgid "Choose add or schedule to list available placements."
+msgstr "Za prikaz razpoložljivih razporeditev izberite dodajanje ali razporejanje cikla."
+
+msgid "Assign a teaching team before confirming its shares."
+msgstr "Pred potrditvijo deležev dodelite izvajalsko ekipo."
+
+msgid "No safe time/room combination was found; the course manager must resolve the constraints or capacity."
+msgstr "Ustrezne kombinacije termina in prostora ni bilo mogoče najti. Omejitve ali zmogljivost mora uskladiti vodja predmeta."
+
+msgid "Unknown cycle operation."
+msgstr "Neznana sprememba cikla."
+
+#, python-format
+msgid "%(teacher)s: %(entitlement)s required credits, %(current)s recorded."
+msgstr "%(teacher)s: predvideni učni deleži %(entitlement)s, evidentirani %(current)s."
+
+#, python-format
+msgid "%(teacher)s: %(current)s recorded credits, %(scheduled)s placed."
+msgstr "%(teacher)s: evidentirani učni deleži %(current)s, razporejeni %(scheduled)s."
+
+msgid "Teaching shares must be positive decimal credits keyed by teacher ID."
+msgstr "Učni deleži morajo biti pozitivna decimalna števila, vezana na ID izvajalca."
+
+msgid "An operator must configure the Studis academic year, semester and timetable set first."
+msgstr "Skrbnik mora najprej nastaviti študijsko leto, semester in nabor urnikov za Studis."
+
+msgid "The configured timetable set does not contain this timetable."
+msgstr "Nastavljeni nabor urnikov ne vsebuje tega urnika."
+
+msgid "Refresh this course from the configured Studis term first."
+msgstr "Najprej osvežite ta predmet iz Studisa za nastavljeno študijsko obdobje."
+
+msgid "Local cycle counts differ from their Studis revision. Refresh before changing the timetable."
+msgstr "Lokalno število ciklov se razlikuje od zabeleženih podatkov iz Studisa. Pred spreminjanjem urnika izvedite osvežitev."
+
+#, python-brace-format
+msgid "Unknown local teacher code: {}."
+msgstr "Neznana lokalna šifra izvajalca: {}."
+
+msgid "Rounded teaching shares do not form a complete scheduling cycle."
+msgstr "Zaokroženi učni deleži ne tvorijo celega cikla za razporeditev."
+
+msgid "Two-assistant teaching entitlement must cover both assistants on each cycle."
+msgstr "Predvideni obseg izvedbe z dvema asistentoma mora pri vsakem ciklu pokriti oba asistenta."
+
+msgid "A two-assistant cycle needs at least two distinct teachers."
+msgstr "Cikel z dvema asistentoma potrebuje vsaj dva različna izvajalca."
+
+msgid "Instruction style is unsupported for this exercise type."
+msgstr "Ta način izvedbe ni podprt za izbrano vrsto vaj."
+
+#, python-brace-format
+msgid "Confirm teaching shares for cycle #{} before reconciling it."
+msgstr "Pred usklajevanjem cikla #{} potrdite učne deleže."
+
+#, python-brace-format
+msgid "Invalid teaching-share metadata for cycle #{}."
+msgstr "Neveljavni podatki o učnih deležih cikla #{}."
+
+#, python-brace-format
+msgid "{}: the preserved on-site choice {} is below the new minimum {}. Update it in Settings."
+msgstr "{}: ohranjena izbira izvedbe v živo {} je nižja od novega minimuma {}. Popravite jo v nastavitvah."
+
+msgid "Invalid timetable day or start time."
+msgstr "Neveljaven dan ali začetni čas."
+
+msgid "The room is not in this timetable's classroom set."
+msgstr "Prostor ni v naboru prostorov tega urnika."
+
+msgid "The room does not satisfy this activity's requirements."
+msgstr "Prostor ne izpolnjuje zahtev te dejavnosti."
+
+msgid "The room has no usable capacity for this exercise."
+msgstr "Prostor nima uporabne zmogljivosti za te vaje."
+
+msgid "A course manager must reconcile this co-taught or fractional cycle."
+msgstr "Ta deljeni cikel oziroma njegove delne deleže mora uskladiti vodja predmeta."
+
+msgid "Studis does not authorize an additional cycle for this teacher/team."
+msgstr "Podatki iz Studisa ne dopuščajo dodatnega cikla za tega izvajalca oziroma ekipo."
+
+msgid "Update the on-site choice in Settings: it is below the new timetable minimum."
+msgstr "V nastavitvah popravite izbiro izvedbe v živo: nižja je od novega minimuma za ta urnik."
+
+msgid "Studis/on-site preferences do not authorize another remote cycle."
+msgstr "Podatki iz Studisa in izbira izvedbe v živo ne dopuščajo dodatnega cikla na daljavo."
+
+msgid "Remaining entitlement is remote; update the on-site preference or choose a virtual room."
+msgstr "Preostali delež je namenjen izvedbi na daljavo. Popravite izbiro izvedbe v živo ali izberite virtualni prostor."
+
+msgid "An existing group cannot attend this slot; reconcile its membership or choose another time."
+msgstr "Obstoječa skupina se ne more udeležiti tega termina. Uskladite njeno članstvo ali izberite drug čas."
+
+msgid "A proposed group no longer qualifies for the new cycle."
+msgstr "Predlagana skupina ne izpolnjuje več pogojev za novi cikel."
+
+msgid "Unable to produce a feasible group-assignment preview."
+msgstr "Izvedljivega predogleda dodelitve skupin ni bilo mogoče pripraviti."
+
+msgid "Unsupported instruction style."
+msgstr "Nepodprt način izvedbe."
+
+msgid "No classrooms are configured for this timetable."
+msgstr "Za ta urnik niso nastavljeni prostori."
+
+msgid "Choose this teacher's existing exercise cycle."
+msgstr "Izberite obstoječi cikel vaj tega izvajalca."
+
+msgid "This cycle already has an allocation; existing placements are not moved here."
+msgstr "Ta cikel že ima termin. Obstoječih razporeditev v tem postopku ne premikamo."
+
+msgid "A course manager must schedule this co-taught cycle."
+msgstr "Ta deljeni cikel mora razporediti vodja predmeta."
+
+msgid "Reconcile surplus cycles before scheduling this cycle."
+msgstr "Pred razporejanjem tega cikla uskladite odvečne cikle."
+
+msgid "This cycle is allocated in another timetable."
+msgstr "Ta cikel je razporejen v drugem urniku."
+
+msgid "An explicit solver constraint references this cycle; an operator must reconcile it first."
+msgstr "Na ta cikel se nanaša izrecna omejitev razporejevalnika. Najprej jo mora uskladiti skrbnik."
+
+msgid "A scheduling-window rule references this cycle; reconcile it before retiring the cycle."
+msgstr "Na ta cikel se nanaša časovna omejitev. Uskladite jo pred ukinitvijo cikla."
+
+msgid "A realization-specific tag references this cycle; reconcile its rules first."
+msgstr "Na ta cikel je vezana posebna značka. Najprej uskladite njena pravila."
+
+msgid "This cycle has trade history; an operator must archive that history before retiring it."
+msgstr "Ta cikel ima zgodovino menjav. Pred ukinitvijo mora skrbnik zgodovino arhivirati."
+
+msgid "This cycle is referenced by trade history; reconcile it before retiring the cycle."
+msgstr "Na ta cikel se sklicuje zgodovina menjav. Uskladite jo pred ukinitvijo cikla."
+
+msgid "This cycle has student exchange history; it cannot be retired automatically."
+msgstr "Ta cikel ima zgodovino študentskih menjav, zato ga ni mogoče samodejno ukiniti."
+
+msgid "The cycle contains groups owned by another timetable."
+msgstr "Cikel vsebuje skupine iz drugega urnika."
+
+msgid "Reconcile unenrolled group members before retiring this cycle."
+msgstr "Pred ukinitvijo cikla uskladite člane skupin, ki niso vpisani pri predmetu."
+
+msgid "No remaining allocated exercise cycle can receive this attendance."
+msgstr "Noben preostali razporejeni cikel vaj ne more sprejeti teh študentov."
+
+msgid "Attendance cannot move without a new student clash or availability violation."
+msgstr "Dodelitve študentov ni mogoče prenesti brez novega prekrivanja ali kršitve časovnih omejitev."
+
+msgid "A proposed retirement destination is no longer eligible."
+msgstr "Predlagani ciljni cikel ob ukinitvi ne izpolnjuje več pogojev."
+
+msgid "Remaining cycles cannot accommodate these groups/students within capacity."
+msgstr "Preostali cikli ne morejo sprejeti teh skupin oziroma študentov znotraj razpoložljive zmogljivosti."
+
+msgid "The change would increase student clashes; choose another cycle or slot."
+msgstr "Sprememba bi povečala prekrivanja študentov. Izberite drug cikel ali termin."
+
+msgid "Choose an exercise activity from this course and timetable."
+msgstr "Izberite dejavnost vaj tega predmeta in urnika."
+
+msgid "Unknown teacher."
+msgstr "Neznan izvajalec."
+
+msgid "The selected cycle does not belong to this teacher/activity."
+msgstr "Izbrani cikel ne pripada temu izvajalcu oziroma dejavnosti."
+
+msgid "A course manager must change a co-taught or fractional cycle."
+msgstr "Deljeni cikel oziroma cikel z delnimi deleži mora spremeniti vodja predmeta."
+
+msgid "Shares must cover the existing teachers and sum to one cycle (two for a two-assistant cycle)."
+msgstr "Deleži morajo vključevati vse obstoječe izvajalce in sešteti v en cikel oziroma v dva pri izvedbi z dvema asistentoma."
+
+msgid "Choose a room."
+msgstr "Izberite prostor."
+
+msgid "Studis does not identify this teacher/team's cycle as surplus."
+msgstr "Po podatkih iz Studisa cikel tega izvajalca oziroma ekipe ni odvečen."
+
+msgid "Retirement would leave a teaching team member below Studis entitlement; use a teacher transfer."
+msgstr "Ukinitev bi članu ekipe odvzela del predvidene izvedbe po Studisu. Uporabite prenos izvedbe na drugega izvajalca."
+
+msgid "Choose a different replacement teacher."
+msgstr "Izberite drugega izvajalca za prenos izvedbe."
+
+msgid "Studis must show a source surplus and a replacement-teacher deficit."
+msgstr "Studis mora izkazovati presežek pri dosedanjem izvajalcu in manjkajočo izvedbo pri novem."
+
+msgid "A two-assistant cycle cannot be transferred to a one-person team."
+msgstr "Cikla z dvema asistentoma ni mogoče prenesti na ekipo z enim izvajalcem."
+
+msgid "Unknown operation."
+msgstr "Neznana vrsta spremembe."
+
+msgid "This proposal is not pending; create a fresh preview."
+msgstr "Ta predlog ne čaka na uveljavitev. Pripravite nov predogled."
+
+msgid "The Studis revision or timetable changed. Create a fresh preview."
+msgstr "Podatki iz Studisa ali urnik so se spremenili. Pripravite nov predogled."
+
+msgid "The proposed assignments changed. Create a fresh preview."
+msgstr "Predlagane dodelitve so se spremenile. Pripravite nov predogled."
+
+msgid "Applied attendance does not match the preview; changes were rolled back."
+msgstr "Uveljavljene dodelitve študentov se ne ujemajo s predogledom. Spremembe so bile razveljavljene."
+
+msgid "Concurrent changes prevented apply. Create a fresh preview."
+msgstr "Sočasne spremembe so preprečile uveljavitev. Pripravite nov predogled."
+
+msgid "A teaching team member already teaches at this time."
+msgstr "Član izvajalske ekipe ima v tem času že izvedbo."
+
+msgid "The selected room is occupied."
+msgstr "Izbrani prostor je zaseden."
+
+msgid "The exercise would overlap its subject's lecture."
+msgstr "Vaje bi se prekrivale s predavanjem tega predmeta."
+
+msgid "A teaching team member is unavailable at this time."
+msgstr "Član izvajalske ekipe v tem času ni na voljo."
+
+msgid "A hard activity-type time restriction prohibits this placement."
+msgstr "Razporeditev krši obvezno časovno omejitev za to vrsto dejavnosti."
+
+msgid "A hard scheduling window prohibits this day/time for the teaching team or cycle."
+msgstr "Izbrani dan oziroma čas je zunaj obveznega časovnega okna ekipe ali cikla."
+
+msgid "The room does not support this activity type."
+msgstr "Prostor ne podpira te vrste dejavnosti."
+
+msgid "The room does not allow this exercise start time."
+msgstr "V tem prostoru vaje ne smejo začeti ob izbranem času."
+
+msgid "The exercise must finish within timetable working hours."
+msgstr "Vaje se morajo končati znotraj delovnega časa urnika."
+
+msgid "A tagged no-overlap rule prohibits this placement."
+msgstr "Razporeditev krši pravilo o preprečevanju prekrivanj, določeno z značko."
+
+#, python-brace-format
+msgid "A descriptive activity relation needs operator reconciliation: {}."
+msgstr "Opisno povezavo med dejavnostmi mora uskladiti skrbnik: {}."
+
+msgid "A module/activity no-overlap rule prohibits this placement."
+msgstr "Razporeditev krši pravilo o preprečevanju prekrivanj med moduli oziroma dejavnostmi."
+
+msgid "The exercise must precede a related activity."
+msgstr "Vaje morajo biti pred povezano dejavnostjo."
+
+msgid "The exercise must follow a related activity."
+msgstr "Vaje morajo biti po povezani dejavnosti."
+
+msgid "A fixed-room rule prohibits this room."
+msgstr "Pravilo o določenem prostoru ne dopušča izbire tega prostora."
+
+msgid "A fixed-time rule prohibits this time."
+msgstr "Pravilo o določenem terminu ne dopušča izbire tega časa."
+
+msgid "A fixed-placement rule prohibits this room."
+msgstr "Pravilo o določeni razporeditvi ne dopušča izbire tega prostora."
+
+msgid "An explicit no-overlap rule prohibits this time."
+msgstr "Izrecno pravilo o preprečevanju prekrivanj ne dopušča izbire tega časa."
+
+#, python-brace-format
+msgid "An explicit activity rule needs operator reconciliation: {}."
+msgstr "Izrecno pravilo dejavnosti mora uskladiti skrbnik: {}."
+
+#, python-brace-format
+msgid "A teacher workload rule needs operator reconciliation: {}."
+msgstr "Pravilo obremenitve izvajalca mora uskladiti skrbnik: {}."
+
+#, python-brace-format
+msgid "Teacher workload would exceed {} ({})."
+msgstr "Obremenitev izvajalca bi presegla omejitev {} ({})."
+
+msgid "The timetable set is bound to another Studis academic year/semester."
+msgstr "Nabor urnikov je povezan z drugim študijskim letom oziroma semestrom v Studisu."
+
+msgid "Studis returned an incomplete teaching-announcement response."
+msgstr "Studis je vrnil nepopolne podatke o najavah izvedbe."
+
+#, python-brace-format
+msgid "No Studis offering for the selected course/year/semester: {}"
+msgstr "Studis nima izvedbe za izbrani predmet, leto oziroma semester: {}"
+
+msgid "Studis returned an inconsistent or duplicate offering."
+msgstr "Studis je vrnil neskladne podatke ali podvojeno izvedbo predmeta."
+
+msgid "Unknown Studis instruction style."
+msgstr "Neznan način izvedbe v Studisu."
+
+msgid "Invalid Studis cycle count."
+msgstr "Neveljavno število ciklov v Studisu."
+
+msgid "Studis cycle counts must be nonnegative with at most three decimal places."
+msgstr "Število ciklov iz Studisa mora biti nenegativno in imeti največ tri decimalna mesta."
+
+#, python-brace-format
+msgid "Studis cycle response is missing offering(s): {}"
+msgstr "V podatkih o ciklih iz Studisa manjkajo izvedbe: {}"
+
+#, python-brace-format
+msgid "Missing local lecture types: {}"
+msgstr "Manjkajo lokalne vrste izvedbe: {}"
+
+#, python-brace-format
+msgid "Split billing entry consolidated into record #{}; this record and its comment were retained."
+msgstr "Deljeni obračunski vnos je združen v zapisu #{}. Ta zapis in njegova opomba sta ohranjena."
+
+#, python-brace-format
+msgid "Studis reduced cycles from {} to {}; on-site preference {} was capped."
+msgstr "Studis je zmanjšal število ciklov z {} na {}. Izbira izvedbe v živo {} je bila ustrezno omejena."
+
+msgid "Exercise group sizes must be positive integers for LV, AV and LAB."
+msgstr "Velikosti skupin za LV, AV in LAB morajo biti pozitivna cela števila."
+
+msgid "Enrollment or group data changed during preparation; rolled back."
+msgstr "Med pripravo so se spremenili podatki o vpisih ali skupinah. Spremembe so bile razveljavljene."
+
+msgid "Unexpected enrollment, membership or placement change during apply; rolled back."
+msgstr "Med uveljavitvijo je prišlo do nepričakovane spremembe vpisov, članstva ali razporeditev. Spremembe so bile razveljavljene."
+
+msgid "Timetable must have an activity set and group set."
+msgstr "Urnik mora imeti nabor dejavnosti in nabor skupin."
+
+msgid "This activity set is shared with another scheduled timetable; group preparation is ambiguous."
+msgstr "Ta nabor dejavnosti uporablja tudi drug razporejeni urnik. Samodejna priprava skupin zato ni enolična."
+
+#, python-brace-format
+msgid "Courses not in this timetable: {}."
+msgstr "Predmeti niso vključeni v ta urnik: {}."
+
+msgid "occupied group has no positive declared size"
+msgstr "skupina s člani nima določene pozitivne velikosti"
+
+msgid "membership exceeds declared group size"
+msgstr "število članov presega določeno velikost skupine"
+
+msgid "existing group contains unenrolled students"
+msgstr "obstoječa skupina vsebuje študente, ki niso vpisani pri predmetu"
+
+msgid "multiple exercise activities for this course/type"
+msgstr "za ta predmet in vrsto izvedbe obstaja več dejavnosti vaj"
+
+msgid "explicit follows require attendance review"
+msgstr "neposredne izbire izvedb zahtevajo pregled dodelitev"
+
+msgid "conflicting study/year enrollment records"
+msgstr "neskladni podatki o vpisu glede študija oziroma letnika"
+
+msgid "missing study/year cohort"
+msgstr "manjka podatek o študiju oziroma letniku"
+
+msgid "missing or ambiguous course lecture/cohort parent"
+msgstr "nadrejena predavateljska oziroma študijsko-letniška skupina predmeta manjka ali ni enolična"
+
+#, python-brace-format
+msgid "{}, {} {}, late group {}"
+msgstr "{}, {} {}, skupina za pozni vpis {}"
+
+msgid "Prepare only missing late-enrollment exercise groups and memberships. Read-only preview by default."
+msgstr "Pripravi samo manjkajoče skupine vaj in vpise v skupine za pozno vpisane študente. Privzeto pripravi predogled brez zapisovanja v bazo."
+
+msgid "Commit the freshly computed additions atomically."
+msgstr "Na novo izračunane dodatke uveljavi v eni transakciji."
+
+msgid "Limit to a course code; repeat for several courses."
+msgstr "Omeji na šifro predmeta. Možnost ponovite za več predmetov."
+
+msgid "Maximum size of a newly created LV group (default 15)."
+msgstr "Največja velikost nove skupine LV (privzeto 15)."
+
+msgid "Maximum size of a newly created AV group (default 30)."
+msgstr "Največja velikost nove skupine AV (privzeto 30)."
+
+msgid "Maximum size of a newly created LAB group (default 15)."
+msgstr "Največja velikost nove skupine LAB (privzeto 15)."
+
+msgid "List group names, student database IDs and unresolved cases."
+msgstr "Izpiši imena skupin, ID-je študentov v bazi in nerešene primere."
+
+#, python-brace-format
+msgid "Timetable not found: {}."
+msgstr "Urnik ni najden: {}."
+
+msgid "Enrollment/group data changed concurrently; rerun the preview and try again."
+msgstr "Podatki o vpisih oziroma skupinah so se sočasno spremenili. Ponovno pripravite predogled in poskusite znova."
+
+#, python-brace-format
+msgid "{} {}: {} missing student/activity memberships; {} new groups; {} memberships added to existing unplaced groups; {} memberships prepared; {} unresolved memberships."
+msgstr "{} {}: manjkajoči vpisi študentov po dejavnostih: {}; nove skupine: {}; dodani vpisi v obstoječe nerazporejene skupine: {}; pripravljeni vpisi: {}; nerešeni vpisi: {}."
+
+msgid "Existing groups, memberships and placements were preserved. New/prepared groups still require assign_late_exercise_groups or a new scheduled cycle."
+msgstr "Obstoječe skupine, članstva in razporeditve so ohranjeni. Nove oziroma pripravljene skupine je treba še dodeliti z ukazom assign_late_exercise_groups ali razporediti v novi cikel."
+
+#, python-brace-format
+msgid "Existing group issues needing review: {}. Use --details for reasons."
+msgstr "Težave v obstoječih skupinah, ki potrebujejo pregled: {}. Za razloge uporabite --details."
+
+#, python-brace-format
+msgid "Prepared groups on activities with no scheduled cycle: {}."
+msgstr "Pripravljene skupine pri dejavnostih brez razporejenega cikla: {}."
+
+#, python-brace-format
+msgid "{}: course {}, activity {}, capacity {}, students {}{}."
+msgstr "{}: predmet {}, dejavnost {}, zmogljivost {}, študenti {}{}."
+
+#, python-brace-format
+msgid ", group ID {}"
+msgstr ", ID skupine {}"
+
+#, python-brace-format
+msgid "Existing unplaced group {}: add students {}."
+msgstr "Obstoječa nerazporejena skupina {}: dodaj študente {}."
+
+#, python-brace-format
+msgid "Activity {}, student {}: {}."
+msgstr "Dejavnost {}, študent {}: {}."
+
+#, python-brace-format
+msgid "Activity {}, group {}: {}."
+msgstr "Dejavnost {}, skupina {}: {}."
+
+msgid "Attach positive-size exercise groups with no scheduled cycle to an existing realization; report remaining missing groups. Dry-run by default."
+msgstr "Dodeli skupine vaj s pozitivno velikostjo brez razporejenega cikla obstoječim izvedbam in poroča o preostalih manjkajočih skupinah. Privzeto pripravi predogled."
+
+msgid "Commit assignments atomically."
+msgstr "Dodelitve uveljavi v eni transakciji."
+
+msgid "Solver seconds per activity."
+msgstr "Časovna omejitev razporejevalnika v sekundah za posamezno dejavnost."
+
+msgid "List each proposed/missing group."
+msgstr "Izpiši vsako predlagano oziroma manjkajočo skupino."
+
+msgid "Only attach to realizations already containing the same study/year (or empty realizations)."
+msgstr "Dodeli samo izvedbam z enakim študijem in letnikom ali praznim izvedbam."
+
+msgid "Leave a group unassigned if every compatible section clashes with a member's existing timetable."
+msgstr "Skupino pusti nedodeljeno, če se vsak ustrezen termin prekriva z obstoječim urnikom katerega od članov."
+
+msgid "--time-limit must be positive."
+msgstr "--time-limit mora biti pozitiven."
+
+#, python-brace-format
+msgid "Timetable not found: {}"
+msgstr "Urnik ni najden: {}"
+
+msgid "Timetable changed concurrently; rerun the preview and try again."
+msgstr "Urnik se je sočasno spremenil. Ponovno pripravite predogled in poskusite znova."
+
+#, python-brace-format
+msgid "{} {}: missing exercise groups {} ({} with members); proposed assignments {}; unplaced {}; students gaining a scheduled exercise {}; newly affected by clashes {}."
+msgstr "{} {}: manjkajoče skupine vaj {} (s člani: {}); predlagane dodelitve {}; nerazporejene skupine {}; študenti z na novo razporejenimi vajami {}; študenti z novimi prekrivanji {}."
+
+#, python-brace-format
+msgid "Positive-size groups belonging to exercises with no allocated cycle: {}. These require scheduling an allocation first."
+msgstr "Skupine s pozitivno velikostjo pri vajah brez razporejenega cikla: {}. Najprej je treba razporediti termin."
+
+#, python-brace-format
+msgid "Enrolled non-PAD students without any exercise group: {} (student/activity memberships: {}). Fill/create groups first for these students."
+msgstr "Vpisani študenti zunaj PAD brez skupine vaj: {} (manjkajoči vpisi po dejavnostih: {}). Najprej zanje ustvarite oziroma napolnite skupine."
+
+#, python-brace-format
+msgid "Solver statuses: {}"
+msgstr "Stanja razporejevalnika: {}"
+
+#, python-brace-format
+msgid "Coverage stage: {}; clash-refinement stage: {}; fell back to coverage: {}."
+msgstr "Faza pokritja: {}; faza zmanjševanja prekrivanj: {}; uporaba rešitve iz faze pokritja: {}."
+
+#, python-brace-format
+msgid "Occupied exercise groups needing size reconciliation: {}."
+msgstr "Skupine vaj s člani, pri katerih je treba uskladiti velikost: {}."
+
+#, python-brace-format
+msgid "group {}: realization {} -> {}"
+msgstr "skupina {}: izvedba {} -> {}"
+
+#, python-brace-format
+msgid "activity {}, group {}: {}"
+msgstr "dejavnost {}, skupina {}: {}"
+
+#, python-brace-format
+msgid "activity {}, group {}: {} members but declared size {}; no allocated cycle"
+msgstr "dejavnost {}, skupina {}: člani {}, določena velikost {}; brez razporejenega cikla"
+
+msgid "Minimize student exercise overlaps by redistributing students or shared groups between already scheduled realizations. Dry-run by default; never moves allocations."
+msgstr "Zmanjša prekrivanja vaj s prerazporeditvijo študentov ali deljenih skupin med že razporejenimi izvedbami. Privzeto pripravi predogled; terminov nikoli ne premika."
+
+msgid "Commit the proposed group changes."
+msgstr "Uveljavi predlagane spremembe skupin."
+
+msgid "CP-SAT seconds per cohort/activity (default: 3)."
+msgstr "Časovna omejitev CP-SAT v sekundah za študijsko-letniško skupino in dejavnost (privzeto 3)."
+
+msgid "Additional students per realization above current attendance, subject to room capacity (default: 2)."
+msgstr "Dovoljeno dodatno število študentov na izvedbo glede na trenutni obisk, omejeno z zmogljivostjo prostora (privzeto 2)."
+
+msgid "Repeat optimization after changes in other activities (default: 2)."
+msgstr "Ponovi optimizacijo po spremembah pri drugih dejavnostih (privzeto 2-krat)."
+
+msgid "List moved group/student database IDs."
+msgstr "Izpiši ID-je premaknjenih skupin oziroma študentov v bazi."
+
+msgid "Permit a previously conflict-free student to gain a clash if this reduces overall conflicts."
+msgstr "Dovoli novo prekrivanje pri prej neobremenjenem študentu, če se skupno število prekrivanj zmanjša."
+
+msgid "--time-limit and --passes must be positive; --max-extra-students nonnegative."
+msgstr "--time-limit in --passes morata biti pozitivna; --max-extra-students mora biti nenegativen."
+
+#, python-brace-format
+msgid "{} {}: affected students {} -> {}; overlapping pairs {} -> {}; student-overlap minutes {} -> {}."
+msgstr "{} {}: študenti s prekrivanji {} -> {}; pari prekrivajočih se terminov {} -> {}; minute prekrivanj študentov {} -> {}."
+
+#, python-brace-format
+msgid "Proposed group moves: {}; student moves: {}; resolved students: {}; newly affected: {}; cohort/activity pools improved: {}/{}; solver statuses: {}."
+msgstr "Predlagani premiki skupin: {}; premiki študentov: {}; študenti z odpravljenimi prekrivanji: {}; študenti z novimi prekrivanji: {}; izboljšani sklopi študija/letnika in dejavnosti: {}/{}; stanja razporejevalnika: {}."
+
+#, python-brace-format
+msgid "student {}: group {} -> {}"
+msgstr "študent {}: skupina {} -> {}"
+
+msgid "Timetable data changed during planning; rolled back."
+msgstr "Med načrtovanjem so se spremenili podatki urnika. Spremembe so bile razveljavljene."
+
+msgid "Attendance or constraints changed during apply; rolled back."
+msgstr "Med uveljavitvijo so se spremenile dodelitve študentov ali omejitve. Spremembe so bile razveljavljene."
+
+msgid "This timetable shares its activity and group sets with another scheduled timetable."
+msgstr "Ta urnik deli nabor dejavnosti in skupin z drugim razporejenim urnikom."
+
+msgid "realization is allocated in another timetable"
+msgstr "izvedba je razporejena v drugem urniku"
+
+msgid "ambiguous: assigned to multiple unallocated realizations"
+msgstr "neenolično: skupina je dodeljena več nerazporejenim izvedbam"
+
+msgid "group contains students not enrolled in activity subject"
+msgstr "skupina vsebuje študente, ki niso vpisani pri predmetu dejavnosti"
+
+msgid "student already attends another section of this activity"
+msgstr "študent se že udeležuje druge izvedbe te dejavnosti"
+
+msgid "duplicate group membership: another group scheduled for the same student"
+msgstr "podvojeno članstvo v skupinah: za istega študenta je že razporejena druga skupina"
+
+msgid "no remaining section capacity"
+msgstr "ni preostale zmogljivosti izvedbe"
+
+msgid "no compatible clash-free section"
+msgstr "ni ustrezne izvedbe brez prekrivanj"
+
+msgid "no compatible allocated exercise realization"
+msgstr "ni ustrezne razporejene izvedbe vaj"
+
+msgid "optimizer could not find a feasible assignment"
+msgstr "optimizator ni našel izvedljive dodelitve"
+
+msgid "Late group assignment changed during apply; rolled back."
+msgstr "Med uveljavitvijo se je spremenila dodelitev skupine za pozni vpis. Spremembe so bile razveljavljene."
+
+msgid "Group now contains students not enrolled in the subject; rolled back."
+msgstr "Skupina zdaj vsebuje študente, ki niso vpisani pri predmetu. Spremembe so bile razveljavljene."
+
+msgid "Group became unavailable at its assigned time; rolled back."
+msgstr "Skupina ob dodeljenem času ni več na voljo. Spremembe so bile razveljavljene."
+
+msgid "Assigned exercise has no room; rolled back."
+msgstr "Dodeljena izvedba vaj nima prostora. Spremembe so bile razveljavljene."
+
+msgid "Assigned exercise exceeded room capacity; rolled back."
+msgstr "Dodeljena izvedba vaj presega zmogljivost prostora. Spremembe so bile razveljavljene."
+
+msgid "Student timetable changed during apply; rolled back."
+msgstr "Med uveljavitvijo se je spremenil študentov urnik. Spremembe so bile razveljavljene."
+
+msgid "Redistribution would worsen the timetable."
+msgstr "Prerazporeditev bi poslabšala urnik."
+
+msgid "Redistribution would create new student clashes."
+msgstr "Prerazporeditev bi povzročila nova prekrivanja študentov."
+
+msgid "Student group assignment changed during apply; rolled back."
+msgstr "Med uveljavitvijo se je spremenila dodelitev študenta v skupino. Spremembe so bile razveljavljene."
+
+msgid "Student destination is ineligible or unavailable; rolled back."
+msgstr "Študentova ciljna izvedba ni ustrezna ali ni na voljo. Spremembe so bile razveljavljene."
+
+msgid "Group realization changed during apply; rolled back."
+msgstr "Med uveljavitvijo se je spremenila izvedba skupine. Spremembe so bile razveljavljene."
+
+msgid "Moved group is ineligible or unavailable; rolled back."
+msgstr "Premaknjena skupina ne izpolnjuje pogojev ali ni na voljo. Spremembe so bile razveljavljene."
+
+msgid "Realization load exceeded its original capacity limit; rolled back."
+msgstr "Obremenitev izvedbe je presegla prvotno omejitev zmogljivosti. Spremembe so bile razveljavljene."
+
+#, python-brace-format
+msgid "Lecture parent groups gained {} memberships; {} parent group sizes reconciled."
+msgstr "Skupine predavanj so pridobile {} članstev; usklajena velikost {} nadrejenih skupin."
+
+msgid "Existing placements were preserved. New/prepared exercise groups still require assign_late_exercise_groups or a new scheduled cycle."
+msgstr "Obstoječi termini so ohranjeni. Nove oziroma pripravljene skupine vaj je treba še dodeliti z assign_late_exercise_groups ali jim razporediti nov cikel."
+
+#, python-brace-format
+msgid "Lecture parent group {}: add students {}; size {}."
+msgstr "Nadrejena skupina predavanj {}: dodaj študente {}; velikost {}."

@@ -64,7 +64,7 @@ msgid "Open Requests"
 msgstr "Odprtih zahtev"
 
 msgid "Matched"
-msgstr "Ujemanj"
+msgstr "Povezano"
 
 msgid "Pending Approval"
 msgstr "Čaka na odobritev"
@@ -242,10 +242,10 @@ msgid "Trade Details"
 msgstr "Podrobnosti menjave"
 
 msgid "Their Reason"
-msgstr "Njihov razlog"
+msgstr "Razlog predlagatelja"
 
 msgid "Matched Trade"
-msgstr "Ujeta menjava"
+msgstr "Povezana menjava"
 
 msgid "This request has been matched with"
 msgstr "Ta zahteva je usklajena z"
@@ -655,3 +655,451 @@ msgstr "Če imate vprašanja o tem, kdaj bo menjava ponovno omogočena, se obrni
 
 msgid "Back to Timetable"
 msgstr "Nazaj na urnik"
+
+msgid "Trade Approval Queue"
+msgstr "Čakalna vrsta za odobritev menjav"
+
+msgid "Review and approve pending trade matches"
+msgstr "Preglejte in odobrite čakajoče menjave."
+
+msgid "Trade Swaps"
+msgstr "Menjave terminov"
+
+msgid "Free Slot Moves"
+msgstr "Premiki v proste termine"
+
+msgid "Free Slot Move Request"
+msgstr "Zahteva za premik v prost termin"
+
+msgid "Trade Match"
+msgstr "Povezana menjava"
+
+msgid "Requested"
+msgstr "Predlagano"
+
+msgid "Current Slot"
+msgstr "Trenutni termin"
+
+msgid "Desired Slot"
+msgstr "Želeni termin"
+
+msgid "Free"
+msgstr "Prost"
+
+msgid "Students"
+msgstr "Študenti"
+
+msgid "Overlaps"
+msgstr "Prekrivanja"
+
+msgid "Time preferences"
+msgstr "Želeni termini"
+
+msgid "Any free slot"
+msgstr "Katerikoli prost termin"
+
+msgid "This slot is free – no swap needed."
+msgstr "Termin je prost — menjava z drugim izvajalcem ni potrebna."
+
+msgid "Approve Move"
+msgstr "Odobri premik"
+
+msgid "Reject Move"
+msgstr "Zavrni premik"
+
+msgid "Approve Trade"
+msgstr "Odobri menjavo"
+
+msgid "Reject Trade"
+msgstr "Zavrni menjavo"
+
+msgid "Giving up"
+msgstr "Termin za menjavo"
+
+msgid "Approve this move? The teacher will be notified."
+msgstr "Želite odobriti ta premik? Izvajalec bo obveščen."
+
+msgid "Reject this move request?"
+msgstr "Želite zavrniti to zahtevo za premik?"
+
+msgid "Approve this trade? Both teachers will be notified."
+msgstr "Želite odobriti to menjavo? Oba izvajalca bosta obveščena."
+
+msgid "Reject this trade? Both teachers will see your reason."
+msgstr "Želite zavrniti to menjavo? Oba izvajalca bosta videla vaš razlog."
+
+msgid "Reason for rejection"
+msgstr "Razlog za zavrnitev"
+
+msgid "Reason for rejection (optional)"
+msgstr "Razlog za zavrnitev (neobvezno)"
+
+msgid "No Pending Approvals"
+msgstr "Ni čakajočih odobritev"
+
+msgid "All trade requests have been processed. New requests will appear here for approval."
+msgstr "Vse zahteve za menjavo so obdelane. Nove zahteve za odobritev bodo prikazane tukaj."
+
+msgid "View All Trade Requests"
+msgstr "Prikaži vse zahteve za menjavo"
+
+msgid "Filter"
+msgstr "Filtriraj"
+
+msgid "All days"
+msgstr "Vsi dnevi"
+
+msgid "All rooms"
+msgstr "Vsi prostori"
+
+msgid "Matching time slots:"
+msgstr "Ustrezni termini:"
+
+msgid "No time slots match these filters. Try another day or room."
+msgstr "Noben termin ne ustreza izbranim filtrom. Izberite drug dan ali prostor."
+
+msgid "High student overlap"
+msgstr "Veliko prekrivanj pri študentih"
+
+msgid "No classroom assigned"
+msgstr "Prostor še ni dodeljen"
+
+msgid "My time slot to trade away"
+msgstr "Moj termin za menjavo"
+
+msgid "Your Time Slot"
+msgstr "Vaš termin"
+
+msgid "Choose one option. Selecting another slot replaces your previous choice."
+msgstr "Izberite eno možnost. Izbira novega termina nadomesti prejšnjo izbiro."
+
+msgid "Choose the slot you will offer"
+msgstr "Izberite termin, ki ga ponujate"
+
+msgid "Select a time slot"
+msgstr "Izberite termin"
+
+msgid "Other Trade Requests"
+msgstr "Druge zahteve za menjavo"
+
+msgid "You have not created any trade requests yet."
+msgstr "Niste še ustvarili zahteve za menjavo."
+
+msgid "Current offered slot"
+msgstr "Trenutni ponujeni termin"
+
+msgid "Current desired slot"
+msgstr "Trenutni želeni termin"
+
+msgid "A teacher account is required to manage trade requests."
+msgstr "Za urejanje zahtev za menjavo potrebujete račun izvajalca."
+
+msgid "The requested destination cannot be verified. Please create a new request."
+msgstr "Želenega ciljnega termina ni mogoče preveriti. Ustvarite novo zahtevo."
+
+#, python-format
+msgid "This action will notify %(teacher)s that you've declined their offer."
+msgstr "Izvajalec %(teacher)s bo obveščen, da ste zavrnili njegovo ponudbo."
+
+#, python-format
+msgid "%(count)s hour"
+msgid_plural "%(count)s hours"
+msgstr[0] "%(count)s ura"
+msgstr[1] "%(count)s uri"
+msgstr[2] "%(count)s ure"
+msgstr[3] "%(count)s ur"
+
+msgid "Already requested"
+msgstr "Termin je že zahtevan"
+
+msgid "Choose an Empty Slot"
+msgstr "Izberite prost termin"
+
+msgid "Flexible Requirements"
+msgstr "Prilagodljive zahteve"
+
+msgid "No empty slots found for the selected duration"
+msgstr "Za izbrano trajanje ni prostih terminov"
+
+msgid "Pick from currently free time slots in the timetable."
+msgstr "Izberite enega od trenutno prostih terminov v urniku."
+
+msgid "Preferred classroom"
+msgstr "Želeni prostor"
+
+msgid "Select your own time slot first to see matching empty slots."
+msgstr "Najprej izberite svoj termin, da se prikažejo ustrezni prosti termini."
+
+msgid "Teachers want to trade for your time slots. Review what they're offering!"
+msgstr "Izvajalci želijo menjavo za vaše termine. Preverite, kaj ponujajo."
+
+msgid "Trades Directed at Me"
+msgstr "Menjave, naslovljene name"
+
+msgid "Expired"
+msgstr "Poteklo"
+
+msgid "The destination classroom is not suitable for this class size."
+msgstr "Ciljni prostor ni primeren za velikost te skupine."
+
+msgid "The destination classroom does not support this activity type."
+msgstr "Ciljni prostor ne podpira te vrste dejavnosti."
+
+msgid "The classroom does not allow this activity start time."
+msgstr "Prostor ne dopušča začetka dejavnosti ob izbranem času."
+
+msgid "The destination classroom does not belong to this timetable."
+msgstr "Ciljni prostor ne pripada temu urniku."
+
+msgid "The destination classroom does not meet the activity requirements."
+msgstr "Ciljni prostor ne izpolnjuje zahtev dejavnosti."
+
+msgid "This trade request has expired."
+msgstr "Ta zahteva za menjavo je potekla."
+
+msgid "The original request has no slot snapshot. Please create a new request."
+msgstr "Prvotna zahteva nima shranjenih podatkov o terminu. Ustvarite novo zahtevo."
+
+msgid "The offered slot changed. Please create a new request."
+msgstr "Ponujeni termin se je spremenil. Ustvarite novo zahtevo."
+
+msgid "The requested slot has no snapshot. Please create a new request."
+msgstr "Želeni termin nima shranjenih prvotnih podatkov. Ustvarite novo zahtevo."
+
+msgid "The requested slot changed. Please create a new request."
+msgstr "Želeni termin se je spremenil. Ustvarite novo zahtevo."
+
+msgid "The trade must use two different allocations in one timetable."
+msgstr "Menjava mora vključevati dva različna termina v istem urniku."
+
+msgid "The desired slot cannot be verified. Please create a new request."
+msgstr "Želenega termina ni mogoče preveriti. Ustvarite novo zahtevo."
+
+msgid "The desired slot changed. Please create a new request."
+msgstr "Želeni ciljni termin se je spremenil. Ustvarite novo zahtevo."
+
+msgid "The requested trade terms changed. Please create a new request."
+msgstr "Pogoji zahtevane menjave so se spremenili. Ustvarite novo zahtevo."
+
+msgid "No allocations to move."
+msgstr "Ni terminov za premik."
+
+msgid "Allocations must belong to the same timetable."
+msgstr "Termini morajo pripadati istemu urniku."
+
+msgid "Invalid trade destination."
+msgstr "Neveljaven ciljni termin menjave."
+
+msgid "The class extends beyond working hours."
+msgstr "Izvedba sega izven delovnega časa."
+
+msgid "A classroom or teacher is already occupied during this time slot."
+msgstr "Prostor ali izvajalec je v tem terminu že zaseden."
+
+msgid "The two proposed allocations overlap in a classroom or for a teacher."
+msgstr "Predlagana termina se prekrivata v istem prostoru ali pri istem izvajalcu."
+
+msgid "You can only trade allocations that you teach."
+msgstr "Menjate lahko samo termine, ki jih izvajate."
+
+msgid "Cannot specify both a specific desired allocation and desired criteria."
+msgstr "Ni mogoče hkrati izbrati določenega ciljnega termina in določiti drugih pogojev."
+
+msgid "Trade requests must be saved and different before matching."
+msgstr "Pred povezovanjem morata biti zahtevi shranjeni in različni."
+
+msgid "Cannot match these trade requests"
+msgstr "Teh zahtev za menjavo ni mogoče povezati"
+
+msgid "Only active trade requests can be closed."
+msgstr "Zaključiti je mogoče samo aktivne zahteve za menjavo."
+
+msgid "Can only reject open trade requests"
+msgstr "Zavrniti je mogoče samo odprte zahteve za menjavo"
+
+msgid "You cannot reject this trade request."
+msgstr "Te zahteve za menjavo ne morete zavrniti."
+
+msgid "This trade has already been reviewed."
+msgstr "Ta menjava je že obdelana."
+
+msgid "This trade is no longer matched and cannot be approved."
+msgstr "Ta menjava ni več povezana in je ni mogoče odobriti."
+
+msgid "The allocations cannot be swapped."
+msgstr "Terminov ni mogoče zamenjati."
+
+msgid "The teachers no longer teach their offered allocations."
+msgstr "Izvajalci ne izvajajo več ponujenih terminov."
+
+msgid "This trade is no longer matched."
+msgstr "Ta menjava ni več povezana."
+
+msgid "Can only execute approved trades"
+msgstr "Izvesti je mogoče samo odobrene menjave"
+
+msgid "Both trade requests must be approved before execution."
+msgstr "Pred izvedbo morata biti odobreni obe zahtevi za menjavo."
+
+msgid "The approved time-slot swap has not been applied."
+msgstr "Odobrena menjava terminov ni bila uveljavljena."
+
+msgid "You don't have permission to view all trade requests."
+msgstr "Nimate dovoljenja za ogled vseh zahtev za menjavo."
+
+msgid "You need to be registered as a teacher to create trade requests."
+msgstr "Za ustvarjanje zahtev za menjavo morate imeti račun izvajalca."
+
+msgid "The selected time slot is not valid or you do not teach it."
+msgstr "Izbrani termin ni veljaven ali ga ne izvajate."
+
+msgid "Trade request created successfully."
+msgstr "Zahteva za menjavo je uspešno ustvarjena."
+
+msgid "You don't have permission to view this trade request."
+msgstr "Nimate dovoljenja za ogled te zahteve za menjavo."
+
+msgid "You can only cancel your own trade requests."
+msgstr "Prekličete lahko samo svoje zahteve za menjavo."
+
+msgid "Trading is disabled for this timetable."
+msgstr "Menjave so za ta urnik onemogočene."
+
+msgid "Trade request cancelled successfully. The matched request has been reopened."
+msgstr "Zahteva za menjavo je uspešno preklicana. Povezana zahteva je ponovno odprta."
+
+msgid "Trade request cancelled successfully."
+msgstr "Zahteva za menjavo je uspešno preklicana."
+
+msgid "You need to be registered as a teacher to respond to trade requests."
+msgstr "Za odgovor na zahteve za menjavo morate imeti račun izvajalca."
+
+msgid "This trade request can no longer be accepted."
+msgstr "Te zahteve za menjavo ni več mogoče sprejeti."
+
+msgid "You cannot respond to this request as you don't teach the desired time slot."
+msgstr "Na to zahtevo ne morete odgovoriti, ker ne izvajate želenega termina."
+
+msgid "Your response has been submitted! A trade match has been created and is now pending approval."
+msgstr "Vaš odgovor je oddan. Zahtevi sta povezani in čakata na odobritev."
+
+#, python-format
+msgid "Could not create trade match: %(error)s"
+msgstr "Zahtev za menjavo ni bilo mogoče povezati: %(error)s"
+
+msgid "You need to be registered as a teacher to reject trade requests."
+msgstr "Za zavrnitev zahtev za menjavo morate imeti račun izvajalca."
+
+msgid "This trade request can no longer be rejected."
+msgstr "Te zahteve za menjavo ni več mogoče zavrniti."
+
+msgid "You have rejected this trade request."
+msgstr "Zahtevo za menjavo ste zavrnili."
+
+#, python-format
+msgid "Could not reject trade request: %(error)s"
+msgstr "Zahteve za menjavo ni bilo mogoče zavrniti: %(error)s"
+
+msgid "You don't have permission to access the approval queue."
+msgstr "Nimate dovoljenja za dostop do čakalne vrste za odobritev."
+
+msgid "This move is no longer pending approval."
+msgstr "Ta premik ne čaka več na odobritev."
+
+msgid "Trade match not found."
+msgstr "Povezana menjava ni najdena."
+
+#, python-format
+msgid "Error processing request: %(error)s"
+msgstr "Napaka pri obdelavi zahteve: %(error)s"
+
+#, python-format
+msgid "Error processing trade: %(error)s"
+msgstr "Napaka pri obdelavi menjave: %(error)s"
+
+#, python-format
+msgid "Pre-selected time slot to trade: %(day)s %(start)s"
+msgstr "Vnaprej izbrani termin za menjavo: %(day)s %(start)s"
+
+msgid "any day"
+msgstr "katerikoli dan"
+
+msgid "any time"
+msgstr "katerikoli čas"
+
+#, python-format
+msgid "Target time slot preference: %(day)s at %(start)s"
+msgstr "Želeni ciljni termin: %(day)s ob %(start)s"
+
+#, python-format
+msgid "Trade request created and sent for approval: %(slot)s. The slot appears free; existing allocations are unchanged until approval."
+msgstr "Zahteva za menjavo je ustvarjena in poslana v odobritev: %(slot)s. Termin je videti prost; obstoječe razporeditve do odobritve ostanejo nespremenjene."
+
+#, python-format
+msgid " (classroom changed to %(room)s)"
+msgstr " (prostor je spremenjen v %(room)s)"
+
+#, python-format
+msgid "Approved and executed via web interface - free slot move%(room_note)s"
+msgstr "Odobreno in izvedeno prek spletnega vmesnika — premik v prost termin%(room_note)s"
+
+#, python-format
+msgid " in %(room)s"
+msgstr " v prostoru %(room)s"
+
+#, python-format
+msgid "Move approved and executed! %(teacher)s: %(day)s at %(start)s%(room_note)s."
+msgstr "Premik je odobren in izveden! %(teacher)s: %(day)s ob %(start)s%(room_note)s."
+
+#, python-format
+msgid "Rejected: %(reason)s"
+msgstr "Zavrnjeno: %(reason)s"
+
+msgid "Rejected by administrator"
+msgstr "Zavrnjeno s strani skrbnika"
+
+#, python-format
+msgid "Move request rejected. %(teacher)s will be notified."
+msgstr "Zahteva za premik je zavrnjena. Izvajalec %(teacher)s bo obveščen."
+
+#, python-format
+msgid "Trade approved! %(first)s and %(second)s have been notified."
+msgstr "Menjava je odobrena! Izvajalca %(first)s in %(second)s sta obveščena."
+
+#, python-format
+msgid "Trade rejected. %(first)s and %(second)s will see your reason."
+msgstr "Menjava je zavrnjena. Izvajalca %(first)s in %(second)s bosta videla vaš razlog."
+
+msgid "The time slot you want to exchange with another teacher"
+msgstr "Termin, ki ga želite zamenjati z drugim izvajalcem"
+
+msgid "A specific time slot you want, or leave empty to specify preferences"
+msgstr "Določen želeni termin; pustite prazno, če želite določiti pogoje"
+
+msgid "Choose a preferred day for your new time slot"
+msgstr "Izberite želeni dan novega termina"
+
+msgid "Choose a preferred start time for your new time slot"
+msgstr "Izberite želeni začetni čas novega termina"
+
+msgid "How many hours should your new time slot last?"
+msgstr "Koliko ur naj traja novi termin?"
+
+msgid "Choose a preferred classroom for your new time slot"
+msgstr "Izberite želeni prostor novega termina"
+
+msgid "When should this request automatically expire?"
+msgstr "Kdaj naj ta zahteva samodejno poteče?"
+
+msgid "Please either select a specific allocation you want, or specify your preferences (day/time/duration)."
+msgstr "Izberite določen želeni termin ali določite pogoje glede dneva, časa oziroma trajanja."
+
+msgid "Please choose either a specific allocation OR specify criteria, not both."
+msgstr "Izberite določen termin ALI določite pogoje, ne obojega hkrati."
+
+#, python-format
+msgid "You already have an active trade request (%(status)s) for this time slot. Please cancel or complete it before creating a new one."
+msgstr "Za ta termin že imate aktivno zahtevo za menjavo (%(status)s). Pred ustvarjanjem nove jo prekličite ali zaključite."
+
+msgid "This empty slot has already been requested."
+msgstr "Ta prosti termin je že zahtevan."
