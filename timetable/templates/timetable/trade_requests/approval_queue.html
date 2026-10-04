@@ -1,761 +1,157 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static i18n %}
+{% load timetable_extras %}
 
-{% block title %}Trade Approval Queue{% endblock %}
-
-{% block extra_css %}
-<style>
-.queue-container {
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.queue-header {
-    background: #fff;
-    border-radius: 8px;
-    padding: 25px;
-    margin-bottom: 25px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-}
-
-.stats-bar {
-    display: flex;
-    gap: 20px;
-    justify-content: space-between;
-    margin-bottom: 25px;
-}
-.stat-card {
-    flex: 1;
-    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    padding: 18px 0 12px 0;
-    text-align: center;
-    margin: 0 8px;
-}
-.stat-number {
-    font-size: 2.2em;
-    font-weight: bold;
-    margin-bottom: 4px;
-    color: #007bff;
-}
-.stat-label {
-    color: #6c757d;
-    font-size: 0.95em;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.match-card {
-    background: #fff;
-    border: 1.5px solid #b3c6e0;
-    border-radius: 14px;
-    padding: 32px 28px 28px 28px;
-    margin-bottom: 32px;
-    box-shadow: 0 4px 18px rgba(0,0,0,0.08);
-}
-
-.trade-summary {
-    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-    border-radius: 8px;
-    padding: 20px 24px;
-    margin-bottom: 20px;
-    font-size: 1.1em;
-    font-weight: 500;
-}
-
-.teacher-section {
-    border: 1.5px solid #e9ecef;
-    border-radius: 7px;
-    padding: 18px 18px 12px 18px;
-    margin-bottom: 18px;
-    background: #f8f9fa;
-}
-.teacher-section.teacher-1 {
-    border-left: 5px solid #007bff;
-}
-.teacher-section.teacher-2 {
-    border-left: 5px solid #28a745;
-}
-.allocation-details {
-    background: #e3f2fd;
-    padding: 14px;
-    border-radius: 5px;
-    margin-top: 10px;
-    font-size: 1em;
-}
-.teacher-info {
-    display: flex;
-    align-items: center;
-    margin-bottom: 15px;
-}
-
-.teacher-avatar {
-    width: 45px;
-    height: 45px;
-    border-radius: 50%;
-    background: #007bff;
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-right: 15px;
-    font-weight: bold;
-    font-size: 1.1em;
-}
-
-.teacher-avatar.teacher-2 {
-    background: #28a745;
-}
-
-.approval-actions {
-    background: #f8f9fa;
-    border-radius: 5px;
-    padding: 20px;
-    margin-top: 20px;
-}
-
-.empty-queue {
-    text-align: center;
-    padding: 60px 20px;
-    color: #6c757d;
-}
-
-.empty-queue i {
-    font-size: 4em;
-    margin-bottom: 20px;
-    color: #dee2e6;
-}
-
-.stats-bar {
-    background: #fff;
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 25px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-}
-
-.stat-item {
-    text-align: center;
-}
-
-.stat-number {
-    font-size: 2em;
-    font-weight: bold;
-    color: #007bff;
-}
-
-.stat-label {
-    color: #6c757d;
-    font-size: 0.9em;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.trade-arrow {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5em;
-    color: #007bff;
-    margin: 0 15px;
-}
-
-.btn-approve {
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-    border: none;
-    color: white;
-    padding: 10px 20px;
-    border-radius: 5px;
-    font-weight: bold;
-}
-
-.btn-approve:hover {
-    background: linear-gradient(135deg, #218838 0%, #1e7e34 100%);
-    color: white;
-}
-
-.btn-reject {
-    background: linear-gradient(135deg, #dc3545 0%, #e74c3c 100%);
-    border: none;
-    color: white;
-    padding: 10px 20px;
-    border-radius: 5px;
-    font-weight: bold;
-}
-
-.btn-reject:hover {
-    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%);
-    color: white;
-}
-/* End of original style block */
-</style>
-{% block final_head %}
-<!-- Add Font Awesome for icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-</style>
-</style>
-<style>
-/* Balanced Spacing: Reduced margins/paddings for less bloat */
-.queue-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 18px 0 24px 0 !important;
-}
-.queue-header {
-    background: #f8fafc !important;
-    border-radius: 10px !important;
-    padding: 22px 22px 16px 22px !important;
-    margin-bottom: 22px !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06) !important;
-}
-.queue-container .stats-bar {
-    display: flex !important;
-    gap: 18px !important;
-    justify-content: space-between !important;
-    margin-bottom: 22px !important;
-    background: #f4f8fb !important;
-    border-radius: 10px !important;
-    padding: 14px 8px !important;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.03) !important;
-}
-.queue-container .stat-card {
-    flex: 1 1 0 !important;
-    background: linear-gradient(135deg, #e3f2fd 0%, #f8fafc 100%) !important;
-    border-radius: 12px !important;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.03) !important;
-    padding: 14px 0 10px 0 !important;
-    text-align: center !important;
-    margin: 0 6px !important;
-}
-.queue-container .stat-number {
-    font-size: 2.1em !important;
-    font-weight: bold !important;
-    margin-bottom: 4px !important;
-    color: #007bff !important;
-}
-.queue-container .stat-label {
-    color: #6c757d !important;
-    font-size: 0.98em !important;
-    text-transform: uppercase !important;
-    letter-spacing: 1px !important;
-}
-.queue-container h3 {
-    margin-top: 28px !important;
-    margin-bottom: 14px !important;
-    font-size: 1.22em !important;
-    color: #2c3e50 !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.5px !important;
-}
-.queue-container .match-card {
-    background: #fff !important;
-    border: 1.5px solid #e3eaf3 !important;
-    border-radius: 14px !important;
-    padding: 22px 18px 18px 18px !important;
-    margin-bottom: 22px !important;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.04) !important;
-    transition: box-shadow 0.2s;
-}
-.queue-container .match-card:hover {
-    box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
-}
-.queue-container .trade-summary {
-    background: #f4f8fb !important;
-    border-radius: 8px !important;
-    padding: 14px 14px !important;
-    margin-bottom: 14px !important;
-    font-size: 1.08em !important;
-    font-weight: 500 !important;
-}
-.queue-container .teacher-section {
-    border: 1.5px solid #e9ecef !important;
-    border-radius: 8px !important;
-    padding: 12px 10px 8px 10px !important;
-    margin-bottom: 10px !important;
-    background: #f8f9fa !important;
-}
-.queue-container .allocation-details {
-    background: #e3f2fd !important;
-    padding: 10px !important;
-    border-radius: 5px !important;
-    margin-top: 7px !important;
-    font-size: 1em !important;
-}
-.queue-container .approval-actions {
-    background: #f8f9fa !important;
-    border-radius: 6px !important;
-    padding: 14px 10px !important;
-    margin-top: 14px !important;
-    display: flex !important;
-    align-items: center !important;
-    gap: 12px !important;
-    flex-wrap: wrap !important;
-}
-.queue-container .btn {
-    min-width: 120px !important;
-    font-size: 1em !important;
-    padding: 8px 18px !important;
-    border-radius: 6px !important;
-    margin-right: 6px !important;
-}
-.queue-container .btn:last-child {
-    margin-right: 0 !important;
-}
-.queue-container .btn-approve {
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important;
-    color: white !important;
-    border: none !important;
-}
-.queue-container .btn-reject {
-    background: linear-gradient(135deg, #dc3545 0%, #e74c3c 100%) !important;
-    color: white !important;
-    border: none !important;
-}
-.queue-container .btn-outline-primary {
-    border: 1.5px solid #007bff !important;
-    color: #007bff !important;
-    background: #fff !important;
-}
-.queue-container .btn-outline-primary:hover {
-    background: #e3f2fd !important;
-}
-.queue-container .alert-success {
-    margin-top: 8px !important;
-    margin-bottom: 0 !important;
-    font-size: 1.03em !important;
-    border-radius: 6px !important;
-    padding: 8px 10px !important;
-}
-.queue-container .row {
-    margin-left: -6px !important;
-    margin-right: -6px !important;
-    margin-bottom: 0 !important;
-}
-.queue-container .col-md-5, .queue-container .col-md-2 {
-    padding-left: 8px !important;
-    padding-right: 8px !important;
-}
-.queue-container .teacher-info {
-    margin-bottom: 8px !important;
-}
-.queue-container .teacher-avatar {
-    width: 44px !important;
-    height: 44px !important;
-    font-size: 1em !important;
-    margin-right: 8px !important;
-}
-.queue-container .empty-queue {
-    text-align: center !important;
-    padding: 36px 10px !important;
-    color: #6c757d !important;
-    background: #f8fafc !important;
-    border-radius: 10px !important;
-    margin-top: 22px !important;
-}
-</style>
-</style>
-</style>
-{% endblock %}
-}
-.queue-container .trade-summary {
-    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%) !important;
-    border-radius: 8px !important;
-    padding: 20px 24px !important;
-    margin-bottom: 20px !important;
-    font-size: 1.1em !important;
-    font-weight: 500 !important;
-}
-.queue-container .teacher-section {
-    border: 1.5px solid #e9ecef !important;
-    border-radius: 7px !important;
-    padding: 18px 18px 12px 18px !important;
-    margin-bottom: 18px !important;
-    background: #f8f9fa !important;
-}
-.queue-container .teacher-section.teacher-1 {
-    border-left: 5px solid #007bff !important;
-}
-.queue-container .teacher-section.teacher-2 {
-    border-left: 5px solid #28a745 !important;
-}
-.queue-container .allocation-details {
-    background: #e3f2fd !important;
-    padding: 14px !important;
-    border-radius: 5px !important;
-    margin-top: 10px !important;
-    font-size: 1em !important;
-}
-.queue-container .alert-success {
-    font-size: 1em !important;
-    border: 2px solid #28a745 !important;
-    background: #e8f5e9 !important;
-    color: #218838 !important;
-    border-radius: 6px !important;
-    font-weight: 500 !important;
-}
-.queue-container .btn-approve, .queue-container .btn-reject {
-    font-size: 1.1em !important;
-    padding: 12px 28px !important;
-}
-.queue-container .btn-approve {
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important;
-    border: none !important;
-    color: white !important;
-    border-radius: 5px !important;
-    font-weight: bold !important;
-}
-.queue-container .btn-approve:hover {
-    background: linear-gradient(135deg, #218838 0%, #1e7e34 100%) !important;
-    color: white !important;
-}
-.queue-container .btn-reject {
-    background: linear-gradient(135deg, #dc3545 0%, #e74c3c 100%) !important;
-    border: none !important;
-    color: white !important;
-    border-radius: 5px !important;
-    font-weight: bold !important;
-}
-.queue-container .btn-reject:hover {
-    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%) !important;
-    color: white !important;
-}
-.queue-container .approval-actions {
-    display: flex !important;
-    align-items: center !important;
-    gap: 18px !important;
-    flex-wrap: wrap !important;
-}
-.queue-container input[type="text"][name="rejection_reason"] {
-    padding: 10px !important;
-    border: 1.5px solid #dc3545 !important;
-    border-radius: 5px !important;
-    width: 260px !important;
-    margin-right: 8px !important;
-}
-</style>
-{% endblock %}
+{% block title %}{% trans "Trade Approval Queue" %}{% endblock %}
+{% block media %}<link rel="stylesheet" href="{% static 'css/trade_requests.css' %}">{% endblock %}
 
 {% block body %}
-<div class="container-fluid">
-    <div class="queue-container">
-        <!-- Header -->
-        <div class="queue-header">
-            <h1><i class="fas fa-clipboard-check"></i> Trade Approval Queue</h1>
-            <p class="text-muted mb-0">Review and approve pending trade matches</p>
-        </div>
-
-        <!-- Statistics -->
-        <div class="stats-bar">
-            <div class="stat-card">
-                <div class="stat-number">{{ pending_matches|length|add:pending_requests|length }}</div>
-                <div class="stat-label"><i class="fas fa-clock"></i> Pending Approval</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number">{{ pending_matches|length }}</div>
-                <div class="stat-label"><i class="fas fa-handshake"></i> Trade Swaps</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-number">{{ pending_requests|length }}</div>
-                <div class="stat-label"><i class="fas fa-arrow-right"></i> Free Slot Moves</div>
-            </div>
-        </div>
-
-        {% if pending_requests %}
-            <!-- Pending Individual Requests (Free Slot Moves) -->
-            <h3 class="mt-4 mb-3"><i class="fas fa-arrow-right"></i> Free Slot Moves</h3>
-            {% for req in pending_requests %}
-            <div class="match-card" style="border-left: 7px solid #28a745;">
-                <div class="trade-summary" style="background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4 style="margin-bottom:0;"><i class="fas fa-arrow-right"></i> Free Slot Move Request #{{ req.pk }}</h4>
-                        <small class="text-muted"><i class="fas fa-clock"></i> Requested {{ req.created_at|date:"M d, Y H:i" }}</small>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <!-- Teacher Info and Current Slot -->
-                    <div class="col-md-5">
-                        <div class="teacher-section teacher-1">
-                            <div class="teacher-info">
-                                <div class="teacher-avatar">
-                                    {{ req.requesting_teacher.user.first_name|first|upper }}{{ req.requesting_teacher.user.last_name|first|upper }}
-                                </div>
-                                <div>
-                                    <h5>{{ req.requesting_teacher }}</h5>
-                                    <small class="text-muted">{{ req.requesting_teacher.code }}</small>
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <strong>Current Slot:</strong>
-                                <div class="allocation-details">
-                                    <strong>{{ req.offered_allocation.activityRealization.activity.name }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ req.offered_allocation.get_day_display }} {{ req.offered_allocation.start }}<br>
-                                    <i class="fas fa-door-open"></i> {{ req.offered_allocation.classroom }}<br>
-                                    <i class="fas fa-clock"></i> {{ req.offered_allocation.duration }}h
-                                    {% if req.offered_student_stats %}
-                                    <div class="text-muted" style="margin-top: 6px; font-size: 0.9em;">
-                                        <i class="fas fa-user-graduate"></i> Students: {{ req.offered_student_stats.n_students }}
-                                        &nbsp;|&nbsp;
-                                        <i class="fas fa-user-clock"></i> Overlaps: {{ req.offered_student_stats.total_overlaps }}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            
-                            {% if req.reason %}
-                            <div class="mt-3">
-                                <strong>Reason:</strong><br>
-                                <em>"{{ req.reason }}"</em>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Arrow -->
-                    <div class="col-md-2">
-                        <div class="d-flex align-items-center justify-content-center h-100">
-                            <div class="trade-arrow" style="color: #28a745;">
-                                <i class="fas fa-arrow-right"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Desired Slot -->
-                    <div class="col-md-5">
-                        <div class="teacher-section" style="border-left: 4px solid #28a745; background: #f0fff4;">
-                            <h5 style="color: #28a745;"><i class="fas fa-check-circle"></i> Desired Slot (Free)</h5>
-                            
-                            {% if req.desired_allocation %}
-                                <div class="allocation-details" style="background: #e8f5e9; border-left: 4px solid #28a745;">
-                                    <strong>{{ req.desired_allocation.activityRealization.activity.name }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ req.desired_allocation.get_day_display }} {{ req.desired_allocation.start }}<br>
-                                    <i class="fas fa-door-open"></i> {{ req.desired_allocation.classroom }}<br>
-                                    <i class="fas fa-clock"></i> {{ req.desired_allocation.duration }}h
-                                    {% if req.desired_student_stats %}
-                                    <div class="text-muted" style="margin-top: 6px; font-size: 0.9em;">
-                                        <i class="fas fa-user-graduate"></i> Students: {{ req.desired_student_stats.n_students }}
-                                        &nbsp;|&nbsp;
-                                        <i class="fas fa-user-clock"></i> Overlaps: {{ req.desired_student_stats.total_overlaps }}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            {% else %}
-                                <div class="allocation-details" style="background: #e8f5e9; border-left: 4px solid #28a745;">
-                                    <em>Time preferences:</em><br>
-                                    {% if req.desired_day %}
-                                        <i class="fas fa-calendar"></i> Day: {{ req.get_desired_day_display }}<br>
-                                    {% endif %}
-                                    {% if req.desired_start_time %}
-                                        <i class="fas fa-clock"></i> Time: {{ req.desired_start_time }}<br>
-                                    {% endif %}
-                                    {% if req.desired_duration %}
-                                        <i class="fas fa-hourglass-half"></i> Duration: {{ req.desired_duration }}h<br>
-                                    {% endif %}
-                                    {% if req.desired_classroom %}
-                                        <i class="fas fa-door-open"></i> Classroom: {{ req.desired_classroom }}<br>
-                                    {% endif %}
-                                    {% if not req.desired_day and not req.desired_start_time and not req.desired_duration %}
-                                        <span style="color: #28a745;">✨ Any free slot</span>
-                                    {% endif %}
-                                    {% if req.desired_slot_stats %}
-                                    <div class="text-muted" style="margin-top: 6px; font-size: 0.9em;">
-                                        <i class="fas fa-user-graduate"></i> Students: {{ req.desired_slot_stats.n_students }}
-                                        &nbsp;|&nbsp;
-                                        <i class="fas fa-user-clock"></i> Overlaps: {{ req.desired_slot_stats.total_overlaps }}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            {% endif %}
-                            
-                            <div class="alert alert-success mt-3 mb-0" style="font-size: 1em; border: 2px solid #28a745; background: #e8f5e9; color: #218838; border-radius: 6px; font-weight: 500;">
-                                <i class="fas fa-info-circle"></i> This slot is free - no swap needed
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Approval Actions -->
-                <div class="approval-actions" style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
-                    <form method="POST" style="display: inline;" onsubmit="return confirm('Approve this move? The teacher will be notified.');">
-                        {% csrf_token %}
-                        <input type="hidden" name="request_id" value="{{ req.pk }}">
-                        <input type="hidden" name="action" value="approve">
-                        <button type="submit" class="btn btn-approve" style="font-size: 1.1em; padding: 12px 28px;">
-                            <i class="fas fa-check"></i> Approve Move
-                        </button>
-                    </form>
-                    <form method="POST" style="display: inline-block;" onsubmit="return confirm('Reject this move request?');">
-                        {% csrf_token %}
-                        <input type="hidden" name="request_id" value="{{ req.pk }}">
-                        <input type="hidden" name="action" value="reject">
-                        <input type="text" name="rejection_reason" placeholder="Reason for rejection (optional)" 
-                               style="padding: 10px; border: 1.5px solid #dc3545; border-radius: 5px; width: 260px; margin-right: 8px;">
-                        <button type="submit" class="btn btn-reject" style="font-size: 1.1em; padding: 12px 28px;">
-                            <i class="fas fa-times"></i> Reject Move
-                        </button>
-                    </form>
-                    <a href="{% url 'trade_request_detail' timetable_slug req.pk %}" class="btn btn-outline-primary btn-sm" style="margin-left:auto;">
-                        <i class="fas fa-eye"></i> View Details
-                    </a>
-                </div>
-            </div>
-            {% endfor %}
-        {% endif %}
-
-        {% if pending_matches %}
-            <!-- Pending Matches (Trade Swaps) -->
-            <h3 class="mt-4 mb-3"><i class="fas fa-handshake"></i> Trade Swaps</h3>
-            <!-- Pending Matches -->
-            {% for match in pending_matches %}
-            <div class="match-card">
-                <div class="trade-summary">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4><i class="fas fa-handshake"></i> Trade Match #{{ match.pk }}</h4>
-                        <small class="text-muted">
-                            <i class="fas fa-clock"></i> Matched {{ match.created_at|date:"M d, Y H:i" }}
-                        </small>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <!-- Teacher 1 -->
-                    <div class="col-md-5">
-                        <div class="teacher-section teacher-1">
-                            <div class="teacher-info">
-                                <div class="teacher-avatar">
-                                    {{ match.request_1.requesting_teacher.user.first_name|first|upper }}{{ match.request_1.requesting_teacher.user.last_name|first|upper }}
-                                </div>
-                                <div>
-                                    <h5>{{ match.request_1.requesting_teacher }}</h5>
-                                    <small class="text-muted">{{ match.request_1.requesting_teacher.code }}</small>
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <strong>Giving up:</strong>
-                                <div class="allocation-details">
-                                    <strong>{{ match.request_1.offered_allocation.activityRealization.activity.name }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ match.request_1.offered_allocation.get_day_display }} {{ match.request_1.offered_allocation.start }}<br>
-                                    <i class="fas fa-door-open"></i> {{ match.request_1.offered_allocation.classroom }}<br>
-                                    <i class="fas fa-clock"></i> {{ match.request_1.offered_allocation.duration }}h
-                                    {% if match.request_1.offered_student_stats %}
-                                    <div class="text-muted" style="margin-top: 6px; font-size: 0.9em;">
-                                        <i class="fas fa-user-graduate"></i> Students: {{ match.request_1.offered_student_stats.n_students }}
-                                        &nbsp;|&nbsp;
-                                        <i class="fas fa-user-clock"></i> Overlaps: {{ match.request_1.offered_student_stats.total_overlaps }}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            
-                            {% if match.request_1.reason %}
-                            <div class="mt-3">
-                                <strong>Reason:</strong><br>
-                                <em>"{{ match.request_1.reason }}"</em>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Trade Arrow -->
-                    <div class="col-md-2">
-                        <div class="d-flex align-items-center justify-content-center h-100">
-                            <div class="trade-arrow">
-                                <i class="fas fa-exchange-alt"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Teacher 2 -->
-                    <div class="col-md-5">
-                        <div class="teacher-section teacher-2">
-                            <div class="teacher-info">
-                                <div class="teacher-avatar teacher-2">
-                                    {{ match.request_2.requesting_teacher.user.first_name|first|upper }}{{ match.request_2.requesting_teacher.user.last_name|first|upper }}
-                                </div>
-                                <div>
-                                    <h5>{{ match.request_2.requesting_teacher }}</h5>
-                                    <small class="text-muted">{{ match.request_2.requesting_teacher.code }}</small>
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <strong>Giving up:</strong>
-                                <div class="allocation-details">
-                                    <strong>{{ match.request_2.offered_allocation.activityRealization.activity.name }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ match.request_2.offered_allocation.get_day_display }} {{ match.request_2.offered_allocation.start }}<br>
-                                    <i class="fas fa-door-open"></i> {{ match.request_2.offered_allocation.classroom }}<br>
-                                    <i class="fas fa-clock"></i> {{ match.request_2.offered_allocation.duration }}h
-                                    {% if match.request_2.offered_student_stats %}
-                                    <div class="text-muted" style="margin-top: 6px; font-size: 0.9em;">
-                                        <i class="fas fa-user-graduate"></i> Students: {{ match.request_2.offered_student_stats.n_students }}
-                                        &nbsp;|&nbsp;
-                                        <i class="fas fa-user-clock"></i> Overlaps: {{ match.request_2.offered_student_stats.total_overlaps }}
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            
-                            {% if match.request_2.reason %}
-                            <div class="mt-3">
-                                <strong>Reason:</strong><br>
-                                <em>"{{ match.request_2.reason }}"</em>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Approval Actions -->
-                <div class="approval-actions">
-                    <form method="POST" style="display: inline;" onsubmit="return confirm('Approve this trade? Both teachers will be notified.');">
-                        {% csrf_token %}
-                        <input type="hidden" name="match_id" value="{{ match.pk }}">
-                        <input type="hidden" name="action" value="approve">
-                        <button type="submit" class="btn btn-approve">
-                            <i class="fas fa-check"></i> Approve Trade
-                        </button>
-                    </form>
-                    
-                    <form method="POST" style="display: inline-block; margin-left: 10px;" onsubmit="return confirm('Reject this trade? Both teachers will see your reason.');">
-                        {% csrf_token %}
-                        <input type="hidden" name="match_id" value="{{ match.pk }}">
-                        <input type="hidden" name="action" value="reject">
-                        <div style="display: inline-block; vertical-align: middle;">
-                            <input type="text" name="rejection_reason" placeholder="Reason for rejection (optional)" 
-                                   style="padding: 8px; border: 1px solid #dc3545; border-radius: 4px; width: 300px; margin-right: 5px;">
-                        </div>
-                        <button type="submit" class="btn btn-reject">
-                            <i class="fas fa-times"></i> Reject Trade
-                        </button>
-                    </form>
-                    
-                    <div class="float-right">
-                        <a href="{% url 'trade_request_detail' timetable_slug match.request_1.pk %}" class="btn btn-outline-primary btn-sm">
-                            <i class="fas fa-eye"></i> View Request 1
-                        </a>
-                        <a href="{% url 'trade_request_detail' timetable_slug match.request_2.pk %}" class="btn btn-outline-primary btn-sm">
-                            <i class="fas fa-eye"></i> View Request 2
-                        </a>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        {% endif %}
-
-        {% if not pending_matches and not pending_requests %}
-            <!-- Empty State -->
-            <div class="empty-queue">
-                <i class="fas fa-clipboard-check"></i>
-                <h3>No Pending Approvals</h3>
-                <p>All trade requests have been processed. New requests will appear here for approval.</p>
-                <a href="{% url 'trade_request_list' timetable_slug %}" class="btn btn-primary">
-                    <i class="fas fa-list"></i> View All Trade Requests
-                </a>
-            </div>
-        {% endif %}
+<div class="trade-page queue-container">
+    {% include "timetable/trade_requests/_messages.html" %}
+    <div class="queue-header">
+        <h1>{% trans "Trade Approval Queue" %}</h1>
+        <p>{% trans "Review and approve pending trade matches" %}</p>
     </div>
+
+    <div class="stats-bar">
+        {% with moves=pending_requests|length swaps=pending_matches|length %}
+        <div class="stat-card"><div class="stat-number">{{ swaps|add:moves }}</div><div class="stat-label">{% trans "Pending Approval" %}</div></div>
+        {% endwith %}
+        <div class="stat-card"><div class="stat-number">{{ pending_matches|length }}</div><div class="stat-label">{% trans "Trade Swaps" %}</div></div>
+        <div class="stat-card"><div class="stat-number">{{ pending_requests|length }}</div><div class="stat-label">{% trans "Free Slot Moves" %}</div></div>
+    </div>
+
+    {% if pending_requests %}
+    <h2>{% trans "Free Slot Moves" %}</h2>
+    {% for req in pending_requests %}
+    <div class="match-card">
+        <div class="trade-summary">
+            <h3>{% trans "Free Slot Move Request" %} #{{ req.pk }}</h3>
+            {% if req.destination_invalidated %}<p class="alert alert-error">{% trans "The requested destination cannot be verified. Please create a new request." %}</p>{% endif %}
+            <small class="text-muted">{% trans "Requested" %} {{ req.created_at|date:"d.m.Y H:i" }}</small>
+        </div>
+        <div class="trade-comparison">
+            <div class="teacher-section">
+                <h4>{{ req.requesting_teacher }} <small>({{ req.requesting_teacher.code }})</small></h4>
+                <strong>{% trans "Current Slot" %}:</strong>
+                <div class="allocation-details">
+                    <strong>{{ req.offered_allocation.activityRealization.activity.name }}</strong><br>
+                    {{ req.offered_allocation.get_day_display }} {{ req.offered_allocation.start|format_time }}<br>
+                    {{ req.offered_allocation.classroom }} · {{ req.offered_allocation.duration|format_duration }}
+                    {% if req.offered_student_stats %}
+                    <div class="text-muted">{% trans "Students" %}: {{ req.offered_student_stats.n_students }} · {% trans "Overlaps" %}: {{ req.offered_student_stats.total_overlaps }}</div>
+                    {% endif %}
+                </div>
+                {% if req.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ req.reason }}</p>{% endif %}
+            </div>
+            <div class="teacher-section">
+                <h4>{% trans "Desired Slot" %}{% if not req.desired_allocation %} ({% trans "Free" %}){% endif %}</h4>
+                <div class="allocation-details">
+                    {% if req.desired_allocation %}
+                        <strong>{{ req.desired_allocation.activityRealization.activity.name }}</strong><br>
+                        {{ req.desired_allocation.get_day_display }} {{ req.desired_allocation.start|format_time }}<br>
+                        {{ req.desired_allocation.classroom }} · {{ req.desired_allocation.duration|format_duration }}
+                        {% if req.desired_student_stats %}
+                        <div class="text-muted">{% trans "Students" %}: {{ req.desired_student_stats.n_students }} · {% trans "Overlaps" %}: {{ req.desired_student_stats.total_overlaps }}</div>
+                        {% endif %}
+                    {% else %}
+                        <strong>{% trans "Time preferences" %}:</strong><br>
+                        {% if req.desired_day %}{% trans "Day" %}: {{ req.get_desired_day_display }}<br>{% endif %}
+                        {% if req.desired_start_time %}{% trans "Time" %}: {{ req.desired_start_time|format_time }}<br>{% endif %}
+                        {% if req.desired_duration %}{% trans "Duration" %}: {{ req.desired_duration|format_duration }}<br>{% endif %}
+                        {% if req.desired_classroom %}{% trans "Classroom" %}: {{ req.desired_classroom }}<br>{% endif %}
+                        {% if not req.desired_day and not req.desired_start_time and not req.desired_duration %}{% trans "Any free slot" %}{% endif %}
+                        {% if req.desired_slot_stats %}
+                        <div class="text-muted">{% trans "Students" %}: {{ req.desired_slot_stats.n_students }} · {% trans "Overlaps" %}: {{ req.desired_slot_stats.total_overlaps }}</div>
+                        {% endif %}
+                    {% endif %}
+                </div>
+                {% if not req.desired_allocation %}<p>{% trans "This slot is free – no swap needed." %}</p>{% endif %}
+            </div>
+        </div>
+        <div class="approval-actions">
+            <form method="POST" onsubmit="return confirm('{% trans 'Approve this move? The teacher will be notified.' %}');">
+                {% csrf_token %}
+                <input type="hidden" name="request_id" value="{{ req.pk }}">
+                <input type="hidden" name="action" value="approve">
+                <button type="submit" class="btn btn-approve">{% trans "Approve Move" %}</button>
+            </form>
+            <form method="POST" onsubmit="return confirm('{% trans 'Reject this move request?' %}');">
+                {% csrf_token %}
+                <input type="hidden" name="request_id" value="{{ req.pk }}">
+                <input type="hidden" name="action" value="reject">
+                <input type="text" name="rejection_reason" aria-label="{% trans 'Reason for rejection' %}" placeholder="{% trans 'Reason for rejection (optional)' %}">
+                <button type="submit" class="btn btn-reject">{% trans "Reject Move" %}</button>
+            </form>
+            <a href="{% url 'trade_request_detail' timetable_slug req.pk %}" class="btn btn-sm">{% trans "View Details" %}</a>
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if pending_matches %}
+    <h2>{% trans "Trade Swaps" %}</h2>
+    {% for match in pending_matches %}
+    <div class="match-card">
+        <div class="trade-summary">
+            <h3>{% trans "Trade Match" %} #{{ match.pk }}</h3>
+            <small class="text-muted">{% trans "Matched" %} {{ match.created_at|date:"d.m.Y H:i" }}</small>
+        </div>
+        <div class="trade-comparison">
+            <div class="teacher-section">
+                <h4>{{ match.request_1.requesting_teacher }} <small>({{ match.request_1.requesting_teacher.code }})</small></h4>
+                <strong>{% trans "Giving up" %}:</strong>
+                <div class="allocation-details">
+                    <strong>{{ match.request_1.offered_allocation.activityRealization.activity.name }}</strong><br>
+                    {{ match.request_1.offered_allocation.get_day_display }} {{ match.request_1.offered_allocation.start|format_time }}<br>
+                    {{ match.request_1.offered_allocation.classroom }} · {{ match.request_1.offered_allocation.duration|format_duration }}
+                    {% if match.request_1.offered_student_stats %}
+                    <div class="text-muted">{% trans "Students" %}: {{ match.request_1.offered_student_stats.n_students }} · {% trans "Overlaps" %}: {{ match.request_1.offered_student_stats.total_overlaps }}</div>
+                    {% endif %}
+                </div>
+                {% if match.request_1.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ match.request_1.reason }}</p>{% endif %}
+            </div>
+            <div class="teacher-section">
+                <h4>{{ match.request_2.requesting_teacher }} <small>({{ match.request_2.requesting_teacher.code }})</small></h4>
+                <strong>{% trans "Giving up" %}:</strong>
+                <div class="allocation-details">
+                    <strong>{{ match.request_2.offered_allocation.activityRealization.activity.name }}</strong><br>
+                    {{ match.request_2.offered_allocation.get_day_display }} {{ match.request_2.offered_allocation.start|format_time }}<br>
+                    {{ match.request_2.offered_allocation.classroom }} · {{ match.request_2.offered_allocation.duration|format_duration }}
+                    {% if match.request_2.offered_student_stats %}
+                    <div class="text-muted">{% trans "Students" %}: {{ match.request_2.offered_student_stats.n_students }} · {% trans "Overlaps" %}: {{ match.request_2.offered_student_stats.total_overlaps }}</div>
+                    {% endif %}
+                </div>
+                {% if match.request_2.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ match.request_2.reason }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="approval-actions">
+            <form method="POST" onsubmit="return confirm('{% trans 'Approve this trade? Both teachers will be notified.' %}');">
+                {% csrf_token %}
+                <input type="hidden" name="match_id" value="{{ match.pk }}">
+                <input type="hidden" name="action" value="approve">
+                <button type="submit" class="btn btn-approve">{% trans "Approve Trade" %}</button>
+            </form>
+            <form method="POST" onsubmit="return confirm('{% trans 'Reject this trade? Both teachers will see your reason.' %}');">
+                {% csrf_token %}
+                <input type="hidden" name="match_id" value="{{ match.pk }}">
+                <input type="hidden" name="action" value="reject">
+                <input type="text" name="rejection_reason" aria-label="{% trans 'Reason for rejection' %}" placeholder="{% trans 'Reason for rejection (optional)' %}">
+                <button type="submit" class="btn btn-reject">{% trans "Reject Trade" %}</button>
+            </form>
+            <a href="{% url 'trade_request_detail' timetable_slug match.request_1.pk %}" class="btn btn-sm">{% trans "View Request" %} 1</a>
+            <a href="{% url 'trade_request_detail' timetable_slug match.request_2.pk %}" class="btn btn-sm">{% trans "View Request" %} 2</a>
+        </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if not pending_matches and not pending_requests %}
+    <div class="empty-queue">
+        <h2>{% trans "No Pending Approvals" %}</h2>
+        <p>{% trans "All trade requests have been processed. New requests will appear here for approval." %}</p>
+        <a href="{% url 'trade_request_list' timetable_slug %}">{% trans "View All Trade Requests" %}</a>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

@@ -1,7 +1,7 @@
 """
 Unit tests for trade request functionality.
 """
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils import timezone
@@ -314,34 +314,34 @@ class TradeMatchModelTests(TestCase):
         self.assertIsNone(request_1.matched_with)
         self.assertIsNone(request_2.matched_with)
 
-    def test_execute_trade_swaps_teachers(self):
-        """Test executing an approved trade swaps teachers between allocations."""
+    def test_execute_trade_keeps_teachers(self):
+        """Finalizing a time-slot swap never reassigns teachers."""
         request_1 = TradeRequest.objects.create(
             requesting_teacher=self.teacher1,
             offered_allocation=self.allocation1,
             desired_allocation=self.allocation2,
-            status='MATCHED'
+            status='OPEN'
         )
         request_2 = TradeRequest.objects.create(
             requesting_teacher=self.teacher2,
             offered_allocation=self.allocation2,
             desired_allocation=self.allocation1,
-            status='MATCHED'
+            status='OPEN'
         )
-        trade_match = TradeMatch.objects.create(
-            request_1=request_1,
-            request_2=request_2,
-            status='APPROVED'
-        )
+        trade_match = request_1.create_match(request_2)
+        trade_match.approve(self.teacher1)
 
         trade_match.execute_trade(self.teacher1)
 
         teachers_1 = list(self.allocation1.activityRealization.teachers.all())
         teachers_2 = list(self.allocation2.activityRealization.teachers.all())
-        self.assertIn(self.teacher2, teachers_1)
-        self.assertIn(self.teacher1, teachers_2)
+        self.assertIn(self.teacher1, teachers_1)
+        self.assertIn(self.teacher2, teachers_2)
+        trade_match.refresh_from_db()
+        self.assertEqual(trade_match.status, 'EXECUTED')
 
 
+@override_settings(LANGUAGE_CODE='en')
 class TradeRequestFormTests(TestCase):
     """Tests for TradeRequestForm validation."""
     
@@ -612,11 +612,14 @@ class TradeRequestFormTests(TestCase):
         self.assertGreaterEqual(selected_room.capacity, 25)
 
 
+@override_settings(LANGUAGE_CODE='en')
 class TradeRequestViewTests(TestCase):
     """Tests for trade request views."""
     
     def setUp(self):
         """Set up test data."""
+        from django.utils.translation import override
+        self.enterContext(override('en'))
         self.client = Client()
         
         # Create user and teacher
@@ -701,7 +704,8 @@ class TradeRequestViewTests(TestCase):
         response = self.client.get(url)
         
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Ustvari zahtevo za menjavo')
+        self.assertTemplateUsed(response, 'timetable/trade_requests/create.html')
+        self.assertContains(response, 'id="trade-form"')
     
     def test_create_free_slot_trade_request(self):
         """Test creating a trade request for a free slot (goes to PENDING_APPROVAL)."""
@@ -743,9 +747,10 @@ class TradeRequestViewTests(TestCase):
             'pk': trade_request.pk
         })
         
-        response = self.client.get(url)
-        
-        # Should redirect after cancellation
+        self.assertEqual(self.client.get(url).status_code, 405)
+        response = self.client.post(url)
+
+        # Only the POST should cancel the request
         self.assertEqual(response.status_code, 302)
         
         # Check status changed to CANCELLED
@@ -755,7 +760,7 @@ class TradeRequestViewTests(TestCase):
     def test_approval_queue_requires_staff(self):
         """Test that approval queue requires staff permission."""
         # Regular user should be redirected
-        self.client.login(username='teacher', password='test123')
+        self.assertTrue(self.client.login(username='testteacher', password='test123'))
         url = reverse('trade_match_queue', kwargs={'timetable_slug': self.timetable.slug})
         response = self.client.get(url)
         
@@ -1020,7 +1025,8 @@ class TradeRequestListViewTests(TestCase):
         response = self.client.get(url)
         
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Trade Requests')
+        self.assertTemplateUsed(response, 'timetable/trade_requests/list.html')
+        self.assertContains(response, 'class="trade-card"')
     
     def test_trade_request_filtering(self):
         """Test filtering trade requests by status."""

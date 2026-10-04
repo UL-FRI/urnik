@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Trade Requests" %}{% endblock %}
+{% block media %}<link rel="stylesheet" href="{% static 'css/trade_requests.css' %}">{% endblock %}
+
+{% block body %}
+<div class="trade-page">
+    {% include "timetable/trade_requests/_messages.html" %}
+    <h1>{% trans "Trade Requests" %}</h1>
+    <p>{% trans "A teacher account is required to manage trade requests." %}</p>
+    {% if timetable_slug %}
+    <p><a href="{% url 'results' timetable_slug %}">{% trans "Back to Timetable" %}</a></p>
+    {% endif %}
+</div>
+{% endblock %}

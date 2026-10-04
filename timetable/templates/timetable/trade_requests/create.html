@@ -1,1885 +1,396 @@
 {% extends "base.html" %}
-{% load static %}
-{% load i18n %}
+{% load static i18n %}
 
 {% block title %}{% trans "Create Trade Request" %}{% endblock %}
-
-{% block media %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<style>
-body {
-    background: #f5f7fa;
-}
-
-h1 {
-    color: #2c3e50;
-    margin-bottom: 25px;
-    font-weight: 600;
-}
-
-.form-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 0;
-    background: transparent;
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.allocation-preview {
-    background: #f8f9fa;
-    padding: 15px;
-    border-radius: 5px;
-    margin: 10px 0;
-}
-
-.form-section {
-    margin-bottom: 25px;
-    padding: 25px;
-    background: white;
-    border: none;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
-}
-
-.form-section h4 {
-    color: #2c3e50;
-    font-size: 1.3em;
-    font-weight: 600;
-    border-bottom: 3px solid #3498db;
-    padding-bottom: 12px;
-    margin-bottom: 20px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.form-section h4 i {
-    color: #3498db;
-}
-
-.help-text {
-    font-size: 0.9em;
-    color: #7f8c8d;
-    margin-top: 8px;
-    line-height: 1.5;
-}
-
-.criteria-or {
-    text-align: center;
-    font-weight: 600;
-    color: #95a5a6;
-    margin: 25px 0;
-    position: relative;
-}
-
-.criteria-or:before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(to right, transparent, #ecf0f1 15%, #ecf0f1 85%, transparent);
-    z-index: 1;
-}
-
-.criteria-or span {
-    background: white;
-    padding: 0 20px;
-    position: relative;
-    z-index: 2;
-}
-
-.btn-back {
-    margin-right: 10px;
-}
-
-.text-center {
-    margin-top: 30px;
-    padding-top: 20px;
-    border-top: 2px solid #ecf0f1;
-}
-
-/* Visual allocation selector styles */
-.allocation-grid {
-    display: grid;
-    grid-template-columns: 70px repeat(5, 1fr);
-    gap: 2px;
-    background: #e8eef3;
-    border: 2px solid #d5dde5;
-    margin-top: 15px;
-    overflow-x: auto;
-    border-radius: 6px;
-    overflow: hidden;
-}
-
-.grid-header {
-    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-    color: white;
-    padding: 12px 5px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 0.95em;
-    letter-spacing: 0.5px;
-}
-
-.grid-time {
-    background: #f8f9fa;
-    padding: 10px 8px;
-    text-align: center;
-    font-size: 0.85em;
-    color: #2c3e50;
-    font-weight: 600;
-    border-right: 2px solid #e8eef3;
-}
-
-.grid-cell {
-    background: white;
-    min-height: 50px;
-    position: relative;
-    display: flex;
-    align-items: stretch;
-    padding: 2px;
-}
-
-.grid-cell:empty:hover {
-    background: #f8f9fa;
-    cursor: default;
-}
-
-.allocation-block {
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 0.8em;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-}
-
-.allocation-block:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    transform: translateY(-2px);
-    z-index: 10;
-}
-
-.allocation-block.selectable {
-    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-    border: 2px solid #64b5f6;
-}
-
-.allocation-block.selectable:hover {
-    background: linear-gradient(135deg, #bbdefb 0%, #90caf9 100%);
-    border-color: #42a5f5;
-}
-
-.allocation-block.selected {
-    background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
-    border: 3px solid #0d47a1;
-    color: white;
-    font-weight: 600;
-    box-shadow: 0 4px 12px rgba(25, 118, 210, 0.4);
-}
-
-.allocation-block.other {
-    background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
-    border: 2px solid #ffb74d;
-}
-
-.allocation-block.other:hover {
-    background: linear-gradient(135deg, #ffecb3 0%, #ffe082 100%);
-    border-color: #ffa726;
-}
-
-.allocation-block.other.selected {
-    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
-    border: 3px solid #e65100;
-    color: white;
-    font-weight: 600;
-    box-shadow: 0 4px 12px rgba(245, 124, 0, 0.4);
-}
-
-.allocation-name {
-    font-weight: 600;
-    margin-bottom: 3px;
-    line-height: 1.3;
-}
-
-.allocation-room {
-    opacity: 0.85;
-    font-size: 0.9em;
-    margin-top: 2px;
-}
-
-.allocation-teachers {
-    opacity: 0.75;
-    font-size: 0.85em;
-    margin-top: 3px;
-    font-style: italic;
-}
-
-.selector-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #ecf0f1;
-}
-
-.selector-header strong {
-    font-size: 1.1em;
-    color: #2c3e50;
-}
-
-.filter-controls {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 15px;
-    background: #f8f9fa;
-    border-radius: 6px;
-    border: 1px solid #e9ecef;
-}
-
-.filter-controls input,
-.filter-controls select {
-    padding: 8px 12px;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    font-size: 0.9em;
-    transition: all 0.2s;
-    flex: 1;
-    min-width: 150px;
-}
-
-.filter-controls input:focus,
-.filter-controls select:focus {
-    outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
-}
-
-.filter-controls button {
-    padding: 8px 16px;
-    background: #e74c3c;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.2s;
-}
-
-.filter-controls button:hover {
-    background: #c0392b;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(231, 76, 60, 0.3);
-}
-
-#filter-stats {
-    font-weight: 600;
-    color: #7f8c8d;
-}
-
-.selected-info {
-    padding: 16px 20px;
-    background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
-    border-left: 5px solid #4caf50;
-    border-radius: 8px;
-    margin-top: 15px;
-    font-size: 1em;
-    box-shadow: 0 3px 8px rgba(76, 175, 80, 0.2);
-    display: flex;
-    align-items: center;
-    animation: slideIn 0.3s ease-out;
-}
-
-@keyframes slideIn {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.selected-info.other {
-    background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
-    border-left-color: #ff9800;
-    box-shadow: 0 3px 8px rgba(255, 152, 0, 0.2);
-}
-
-.selected-info.overlap-danger {
-    background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
-    border-left-color: #e53935;
-    box-shadow: 0 3px 10px rgba(229, 57, 53, 0.35);
-}
-
-.selected-info strong {
-    color: #2c3e50;
-    font-size: 1em;
-    margin-right: 8px;
-}
-
-.selected-info-icon {
-    color: #27ae60;
-    margin-right: 8px;
-}
-
-.selected-info.overlap-danger .selected-info-icon {
-    color: #e53935;
-}
-
-/* Hide original select fields */
-#id_offered_allocation,
-#id_desired_allocation,
-#id_desired_day,
-#id_desired_start_time,
-#id_desired_classroom,
-#id_desired_duration {
-    display: none;
-}
-
-/* Teacher and slot select dropdowns */
-#my-slot-select,
-#teacher-select {
-    width: 100%;
-    padding: 12px 15px;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    font-size: 1em;
-    background: white;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-#my-slot-select:focus,
-#teacher-select:focus {
-    outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
-}
-
-#my-slot-select option,
-#teacher-select option {
-    padding: 10px;
-}
-
-/* Wizard Styles */
-.wizard-steps {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 25px 0;
-    margin-bottom: 25px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    border-radius: 8px;
-}
-
-.wizard-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    position: relative;
-    z-index: 2;
-}
-
-.step-number {
-    width: 45px;
-    height: 45px;
-    border-radius: 50%;
-    background: white;
-    border: 3px solid #bdc3c7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 1.1em;
-    color: #95a5a6;
-    transition: all 0.3s ease;
-}
-
-.wizard-step.active .step-number {
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    border-color: #2980b9;
-    color: white;
-    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
-    transform: scale(1.1);
-}
-
-.wizard-step.completed .step-number {
-    background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
-    border-color: #229954;
-    color: white;
-}
-
-.step-label {
-    font-size: 0.85em;
-    color: #7f8c8d;
-    font-weight: 600;
-    text-align: center;
-    white-space: nowrap;
-}
-
-.wizard-step.active .step-label {
-    color: #2c3e50;
-    font-weight: 700;
-}
-
-.wizard-step-connector {
-    width: 80px;
-    height: 3px;
-    background: #bdc3c7;
-    margin: 0 15px;
-    border-radius: 2px;
-    position: relative;
-    top: -12px;
-}
-
-.wizard-content {
-    display: none;
-}
-
-.wizard-content.active {
-    display: block;
-}
-
-.wizard-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    padding-bottom: 15px;
-    border-bottom: 2px solid #ecf0f1;
-}
-
-.wizard-header h5 {
-    margin: 0;
-    color: #2c3e50;
-    font-size: 1.3em;
-    font-weight: 600;
-}
-
-.wizard-search {
-    padding: 10px 15px;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    width: 300px;
-    font-size: 0.95em;
-    transition: all 0.2s;
-}
-
-.wizard-search:focus {
-    outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
-}
-
-.wizard-back-btn {
-    padding: 8px 16px;
-    background: white;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    color: #7f8c8d;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.wizard-back-btn:hover {
-    background: #ecf0f1;
-    border-color: #95a5a6;
-    color: #2c3e50;
-}
-
-.wizard-card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 15px;
-    max-height: 500px;
-    overflow-y: auto;
-    padding: 10px 5px;
-}
-
-.wizard-card {
-    background: white;
-    border: 2px solid #d5dde5;
-    border-radius: 8px;
-    padding: 20px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    position: relative;
-}
-
-.wizard-card:hover {
-    border-color: #3498db;
-    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.2);
-    transform: translateY(-2px);
-}
-
-.wizard-card-title {
-    font-weight: 700;
-    font-size: 1.05em;
-    color: #2c3e50;
-    margin-bottom: 8px;
-}
-
-.wizard-card-subtitle {
-    font-size: 0.9em;
-    color: #7f8c8d;
-    line-height: 1.5;
-}
-
-.wizard-card-badge {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    color: white;
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 0.8em;
-    font-weight: 600;
-}
-
-.wizard-allocation-list {
-    max-height: 550px;
-    overflow-y: auto;
-    overflow-x: visible;
-    padding: 5px;
-    padding-right: 15px;
-}
-
-.wizard-allocation-item {
-    background: white;
-    border: 2px solid #d5dde5;
-    border-radius: 8px;
-    padding: 20px 24px;
-    margin-bottom: 15px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    position: relative;
-    overflow: visible;
-    z-index: 1;
-}
-
-.wizard-allocation-item::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    transform: scaleY(0);
-    transition: transform 0.3s ease;
-}
-
-.wizard-allocation-item:hover {
-    border-color: #3498db;
-    box-shadow: 0 6px 20px rgba(52, 152, 219, 0.2);
-    transform: scale(1.02);
-    background: linear-gradient(90deg, #f8f9fa 0%, white 100%);
-    z-index: 10;
-}
-
-.wizard-allocation-item:hover::before {
-    transform: scaleY(1);
-}
-
-.wizard-allocation-item.requested {
-    opacity: 0.65;
-    cursor: not-allowed;
-    border-color: #dfe6e9;
-    background: #f6f7f9;
-    box-shadow: none;
-    transform: none;
-}
-
-.wizard-allocation-item.requested::before {
-    transform: scaleY(0);
-}
-
-.wizard-allocation-item.selected {
-    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-    border: 3px solid #2196f3;
-    box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
-    transform: scale(1.02);
-    z-index: 10;
-}
-
-.wizard-allocation-item.selected::before {
-    width: 6px;
-    background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
-    transform: scaleY(1);
-}
-
-.wizard-allocation-main {
-    flex: 1;
-}
-
-.wizard-allocation-day-time {
-    font-weight: 700;
-    font-size: 1.15em;
-    color: #2c3e50;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.wizard-allocation-day-time i {
-    color: #3498db;
-    font-size: 0.9em;
-}
-
-.wizard-allocation-details {
-    font-size: 0.95em;
-    color: #7f8c8d;
-    line-height: 1.6;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.wizard-allocation-details i {
-    color: #95a5a6;
-    font-size: 0.85em;
-}
-
-.wizard-allocation-badge {
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-weight: 700;
-    color: white;
-    text-align: center;
-    min-width: 80px;
-    margin-left: 24px;
-    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
-    font-size: 1.1em;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.wizard-allocation-item:hover .wizard-allocation-badge {
-    background: linear-gradient(135deg, #2980b9 0%, #2471a3 100%);
-    transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(41, 128, 185, 0.5);
-}
-
-.wizard-allocation-item.selected .wizard-allocation-badge {
-    background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
-    box-shadow: 0 4px 12px rgba(39, 174, 96, 0.5);
-    transform: scale(1.05);
-}
-
-.wizard-no-results {
-    text-align: center;
-    padding: 60px 20px;
-    color: #95a5a6;
-}
-
-.wizard-no-results i {
-    font-size: 3em;
-    margin-bottom: 15px;
-    opacity: 0.5;
-}
-
-.duration-warning {
-    background: #fff3cd;
-    border-left-color: #ffc107 !important;
-    border-color: #ffc107 !important;
-}
-
-.duration-warning:hover {
-    background: #ffe69c;
-    border-color: #ff9800 !important;
-}
-
-.duration-warning-text {
-    color: #856404;
-    font-size: 0.85em;
-    margin-top: 6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-}
-
-.duration-warning-text i {
-    color: #ffc107;
-}
-
-.view-toggle {
-    display: flex;
-    gap: 0;
-    border-radius: 6px;
-    overflow: hidden;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.view-toggle button {
-    padding: 8px 20px;
-    border: none;
-    background: white;
-    color: #7f8c8d;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-weight: 600;
-    border-right: 1px solid #d5dde5;
-}
-
-.view-toggle button:last-child {
-    border-right: none;
-}
-
-.view-toggle button.active {
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    color: white;
-}
-
-.view-toggle button:hover:not(.active) {
-    background: #ecf0f1;
-    color: #2c3e50;
-}
-
-/* List view styles */
-.allocation-list {
-    max-height: 550px;
-    overflow-y: auto;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    background: white;
-}
-
-.allocation-list::-webkit-scrollbar {
-    width: 10px;
-}
-
-.allocation-list::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 0 6px 6px 0;
-}
-
-.allocation-list::-webkit-scrollbar-thumb {
-    background: #bdc3c7;
-    border-radius: 5px;
-}
-
-.allocation-list::-webkit-scrollbar-thumb:hover {
-    background: #95a5a6;
-}
-
-.allocation-list-item {
-    padding: 15px 18px;
-    border-bottom: 1px solid #ecf0f1;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    position: relative;
-}
-
-.allocation-list-item:hover {
-    background: linear-gradient(90deg, #f8f9fa 0%, white 100%);
-    border-left: 4px solid #3498db;
-    padding-left: 14px;
-}
-
-.allocation-list-item.selected {
-    background: linear-gradient(90deg, #e3f2fd 0%, #bbdefb 100%);
-    border-left: 5px solid #2196f3;
-    padding-left: 13px;
-    box-shadow: inset 0 0 10px rgba(33, 150, 243, 0.1);
-}
-
-.allocation-list-item.other.selected {
-    background: linear-gradient(90deg, #fff8e1 0%, #ffecb3 100%);
-    border-left: 5px solid #ff9800;
-    box-shadow: inset 0 0 10px rgba(255, 152, 0, 0.1);
-}
-
-.allocation-list-item:last-child {
-    border-bottom: none;
-}
-
-.list-item-main {
-    flex: 1;
-    padding-right: 15px;
-}
-
-.list-item-title {
-    font-weight: 600;
-    color: #2c3e50;
-    margin-bottom: 6px;
-    font-size: 0.95em;
-}
-
-.list-item-details {
-    font-size: 0.85em;
-    color: #7f8c8d;
-    line-height: 1.5;
-}
-
-.list-item-time {
-    text-align: right;
-    font-weight: 600;
-    color: #2c3e50;
-    font-size: 0.9em;
-    min-width: 100px;
-    padding: 8px 12px;
-    background: #ecf0f1;
-    border-radius: 6px;
-    white-space: nowrap;
-    margin-left: 15px;
-}
-
-/* Form input styling */
-.form-group {
-    margin-bottom: 20px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 8px;
-    color: #2c3e50;
-    font-weight: 600;
-    font-size: 0.95em;
-}
-
-.form-group input[type="text"],
-.form-group input[type="number"],
-.form-group input[type="datetime-local"],
-.form-group select,
-.form-group textarea,
-.form-control {
-    width: 100%;
-    padding: 10px 14px;
-    border: 2px solid #d5dde5;
-    border-radius: 6px;
-    font-size: 0.95em;
-    transition: all 0.2s;
-    background: white;
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus,
-.form-control:focus {
-    outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
-}
-
-.form-group textarea {
-    resize: vertical;
-    min-height: 80px;
-}
-
-/* Button styling */
-.btn {
-    padding: 12px 30px;
-    border: none;
-    border-radius: 6px;
-    font-size: 1em;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.btn-primary {
-    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-    color: white;
-    box-shadow: 0 4px 6px rgba(52, 152, 219, 0.3);
-}
-
-.btn-primary:hover {
-    background: linear-gradient(135deg, #2980b9 0%, #21618c 100%);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 12px rgba(52, 152, 219, 0.4);
-}
-
-.btn-secondary {
-    background: white;
-    color: #7f8c8d;
-    border: 2px solid #d5dde5;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.btn-secondary:hover {
-    background: #ecf0f1;
-    border-color: #bdc3c7;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
-
-.btn-back {
-    margin-right: 15px;
-}
-
-/* Options Grid Layout */
-.options-grid {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 30px;
-    align-items: stretch;
-    margin-bottom: 30px;
-}
-
-@media (max-width: 992px) {
-    .options-grid {
-        grid-template-columns: 1fr;
-        gap: 20px;
-        align-items: start;
-    }
-    
-    .options-or-divider {
-        display: none;
-    }
-}
-
-/* Option styling */
-.option-container {
-    background: white;
-    border: 3px solid #d5dde5;
-    border-radius: 12px;
-    padding: 25px;
-    transition: all 0.3s ease;
-    min-height: 400px;
-    display: flex;
-    flex-direction: column;
-}
-
-.option-container:hover:not(.disabled) {
-    border-color: #3498db;
-    box-shadow: 0 6px 16px rgba(52, 152, 219, 0.2);
-    transform: translateY(-2px);
-}
-
-.option-container.active {
-    border-color: #27ae60;
-    background: linear-gradient(135deg, #f0fff4 0%, #e8f8f0 100%);
-    box-shadow: 0 6px 20px rgba(39, 174, 96, 0.25);
-}
-
-.option-container.disabled {
-    opacity: 0.4;
-    pointer-events: none;
-    background: #f8f9fa;
-    border-color: #e9ecef;
-}
-
-.option-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 15px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid #ecf0f1;
-}
-
-.option-number {
-    display: none;
-}
-
-.options-or-divider {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px 10px;
-    font-weight: 700;
-    font-size: 1.1em;
-    color: #7f8c8d;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    white-space: nowrap;
-    min-height: 100%;
-}
-
-.option-container.active .option-number {
-    background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
-    box-shadow: 0 3px 8px rgba(39, 174, 96, 0.4);
-    transform: scale(1.1);
-}
-
-.option-title {
-    font-size: 1.15em;
-    font-weight: 600;
-    color: #2c3e50;
-    margin: 0;
-}
-
-.option-description {
-    font-size: 0.9em;
-    color: #7f8c8d;
-    margin-bottom: 15px;
-    padding: 10px;
-    background: #f8f9fa;
-    border-left: 3px solid #3498db;
-    border-radius: 4px;
-}
-
-.section-subtitle {
-    text-align: center;
-    font-size: 1.1em;
-    color: #7f8c8d;
-    margin-bottom: 25px;
-    font-weight: 600;
-}
-
-.section-subtitle strong {
-    color: #2c3e50;
-}
-</style>
-{% endblock %}
+{% block media %}<link rel="stylesheet" href="{% static 'css/trade_requests.css' %}">{% endblock %}
 
 {% block body %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-12">
-            <h1>{% trans "Create Trade Request" %}</h1>
-            
-            <div class="form-container">
-                <form method="POST" id="trade-form">
-                    {% csrf_token %}
-                    
-                    <!-- What you're offering -->
-                    <!-- Hidden form field for offered allocation -->
-                    {{ form.offered_allocation }}
-                    
-                    <!-- Select desired allocation -->
-                    <div class="form-section" id="desired-section">
-                        <h4><i class="fas fa-clock"></i> {% trans "When Would You Like to Move Your Class?" %}</h4>
-                        <p class="section-subtitle">{% blocktrans %}Choose ONE of the following options. Selecting one will disable the other.{% endblocktrans %}</p>
-                        
-                        <!-- Hidden form field -->
-                        {{ form.desired_allocation }}
-                        <div class="d-none">
-                            {{ form.desired_day }}
-                            {{ form.desired_start_time }}
-                            {{ form.desired_classroom }}
-                            {{ form.desired_duration }}
+<div class="trade-page">
+    {% include "timetable/trade_requests/_messages.html" %}
+    <h1>{% trans "Create Trade Request" %}</h1>
+    <form method="post" id="trade-form">
+        {% csrf_token %}
+        <div class="form-section">
+            <h2>{% trans "Your Time Slot" %}</h2>
+            <label for="{{ form.offered_allocation.id_for_label }}">{{ form.offered_allocation.label }}</label>
+            {{ form.offered_allocation }}
+            <p class="help-text">{{ form.offered_allocation.help_text }}</p>
+            {% for error in form.offered_allocation.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="d-none">
+            {{ form.desired_allocation }}
+            {{ form.desired_day }}
+            {{ form.desired_start_time }}
+            {{ form.desired_classroom }}
+            {{ form.desired_duration }}
+        </div>
+        {% for error in form.desired_allocation.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.desired_day.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.desired_start_time.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.desired_classroom.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.desired_duration.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.expires_at.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        {% for error in form.non_field_errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+
+        <div class="form-section">
+            <h2>{% trans "When Would You Like to Move Your Class?" %}</h2>
+            <p>{% trans "Choose one option. Selecting another slot replaces your previous choice." %}</p>
+            <div class="options-grid">
+                <div class="option-container" id="option-1-container">
+                    <h3>{% trans "Find & Select Specific Slot" %}</h3>
+                    <p>{% trans "Browse a teacher's schedule and pick an exact slot to swap with." %}</p>
+                    <label for="teacher-select">{% trans "Select Teacher:" %}</label>
+                    <select id="teacher-select"><option value="">{% trans "-- Select a teacher --" %}</option></select>
+                    <div id="subject-select-group" hidden>
+                        <label for="subject-select">{% trans "Select Subject:" %}</label>
+                        <select id="subject-select"><option value="">{% trans "-- Select a subject --" %}</option></select>
+                    </div>
+                    <div class="slot-filters">
+                        <div>
+                            <label for="swap-day-filter">{% trans "Day" %}</label>
+                            <select id="swap-day-filter"><option value="">{% trans "All days" %}</option></select>
                         </div>
-                        
-                        <div class="options-grid">
-                            <!-- Option 1: Select specific timeslot -->
-                            <div class="option-container" id="option-1-container">
-                                <div class="option-header">
-                                    <div class="option-number">1</div>
-                                    <h5 class="option-title">{% trans "Find & Select Specific Slot" %}</h5>
-                                </div>
-                                <div class="option-description">
-                                    <i class="fas fa-info-circle"></i> {% trans "Browse a teacher's schedule and pick an exact slot to swap with." %}
-                                </div>
-                                
-                                <!-- Teacher and Subject Selection inside card -->
-                                <div style="margin-bottom: 20px;">
-                                    <div class="form-group">
-                                        <label for="teacher-select"><strong>{% trans "Select Teacher:" %}</strong></label>
-                                        <select id="teacher-select" class="form-control">
-                                            <option value="">{% trans "-- Select a teacher --" %}</option>
-                                        </select>
-                                        <div class="help-text">{% trans "Choose the teacher whose time slots you want to see" %}</div>
-                                    </div>
-                                    
-                                    <div class="form-group" id="subject-select-group" style="display:none;">
-                                        <label for="subject-select"><strong>{% trans "Select Subject:" %}</strong></label>
-                                        <select id="subject-select" class="form-control">
-                                            <option value="">{% trans "-- Select a subject --" %}</option>
-                                        </select>
-                                        <div class="help-text">{% trans "Choose the subject/activity" %}</div>
-                                    </div>
-                                </div>
-                                
-                                <div id="option-1-placeholder" style="display:none; text-align: center; padding: 40px 20px; color: #95a5a6;">
-                                    <i class="fas fa-search" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
-                                    <p style="margin: 0;">{% trans "Select a teacher and subject to see available time slots" %}</p>
-                                </div>
-                                
-                                <div id="option-1-content" style="display:none;">
-                            
-                            <!-- Wizard selector -->
-                            <div id="desired-wizard">
-                                <!-- Available Time Slots -->
-                                <div id="wizard-step-3" class="wizard-content active">
-                                    <div class="wizard-header">
-                                        <h5 id="step3-title">{% trans "Available Time Slots" %}</h5>
-                                    </div>
-                                    <div id="allocation-final-list" class="wizard-allocation-list"></div>
-                                </div>
-                                
-                                <div id="desired-info" class="selected-info other" style="display:none;"></div>
-                            </div>
-                            
-                            {% for error in form.desired_allocation.errors %}
-                            <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
-                                </div>
-                            </div>
-                            
-                            <div class="options-or-divider">{% trans "OR" %}</div>
-                            
-                            <!-- Option 2: Choose a free (empty) slot -->
-                            <div class="option-container" id="option-2-container">
-                                <div class="option-header">
-                                    <div class="option-number">2</div>
-                                    <h5 class="option-title">{% trans "Choose an Empty Slot" %}</h5>
-                                </div>
-                                <div class="option-description">
-                                    <i class="fas fa-info-circle"></i> {% trans "Pick from currently free time slots in the timetable." %}
-                                </div>
-                                <div id="free-slot-placeholder" style="display:block; text-align: center; padding: 30px 20px; color: #95a5a6;">
-                                    <i class="fas fa-hand-pointer" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
-                                    <p style="margin: 0;">{% trans "Select your own time slot first to see matching empty slots." %}</p>
-                                </div>
-                                <div id="free-slot-list" class="wizard-allocation-list" style="display:none;"></div>
-                                <div id="free-slot-info" class="selected-info" style="display:none;"></div>
-                            </div>
+                        <div>
+                            <label for="swap-room-filter">{% trans "Room" %}</label>
+                            <select id="swap-room-filter"><option value="">{% trans "All rooms" %}</option></select>
                         </div>
                     </div>
-                    
-                    <!-- Additional details -->
-                    <div class="form-section">
-                        <h4><i class="fas fa-info-circle"></i> {% trans "Additional Details" %}</h4>
-                        
-                        <div class="form-group">
-                            {{ form.reason.label_tag }}
-                            {{ form.reason }}
-                            {% if form.reason.help_text %}
-                            <div class="help-text">{{ form.reason.help_text }}</div>
-                            {% endif %}
-                            {% for error in form.reason.errors %}
-                            <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                    <p id="swap-slot-count" class="help-text" role="status" aria-live="polite" hidden></p>
+                    <p id="option-1-placeholder" class="help-text">{% trans "Select a teacher and subject to see available time slots" %}</p>
+                    <div id="allocation-final-list" class="wizard-allocation-list"></div>
+                    <p id="desired-info" class="selected-info" aria-live="polite" hidden></p>
+                </div>
+                <div class="option-container" id="option-2-container">
+                    <h3>{% trans "Choose an Empty Slot" %}</h3>
+                    <p>{% trans "Pick from currently free time slots in the timetable." %}</p>
+                    <div class="slot-filters">
+                        <div>
+                            <label for="free-day-filter">{% trans "Day" %}</label>
+                            <select id="free-day-filter"><option value="">{% trans "All days" %}</option></select>
+                        </div>
+                        <div>
+                            <label for="free-room-filter">{% trans "Room" %}</label>
+                            <select id="free-room-filter"><option value="">{% trans "All rooms" %}</option></select>
                         </div>
                     </div>
-                    
-                    <!-- Form errors -->
-                    {% if form.non_field_errors %}
-                    <div class="alert alert-danger">
-                        {% for error in form.non_field_errors %}
-                        <div>{{ error }}</div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                    
-                    <!-- Submit buttons -->
-                    <div class="text-center">
-                        <a href="{% url 'my_trade_requests' timetable_slug %}" class="btn btn-secondary btn-back">
-                            <i class="fas fa-arrow-left"></i> {% trans "Back" %}
-                        </a>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save"></i> {% trans "Create Trade Request" %}
-                        </button>
-                    </div>
-                </form>
+                    <p id="free-slot-count" class="help-text" role="status" aria-live="polite" hidden></p>
+                    <p id="free-slot-placeholder" class="help-text">{% trans "Select your own time slot first to see matching empty slots." %}</p>
+                    <div id="free-slot-list" class="wizard-allocation-list"></div>
+                    <p id="free-slot-info" class="selected-info" aria-live="polite" hidden></p>
+                </div>
             </div>
         </div>
-    </div>
+
+        <div class="form-section">
+            <h2>{% trans "Additional Details" %}</h2>
+            <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+            {{ form.reason }}
+            {% if form.reason.help_text %}<p class="help-text">{{ form.reason.help_text }}</p>{% endif %}
+            {% for error in form.reason.errors %}<p class="alert alert-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="button-row">
+            <a href="{% url 'my_trade_requests' timetable_slug %}" class="btn">{% trans "Back" %}</a>
+            <button type="submit" class="btn">{% trans "Create Trade Request" %}</button>
+        </div>
+    </form>
 </div>
 
+{{ teacher_allocations_data|json_script:"teacher-allocations-data" }}
+{{ other_allocations_data|json_script:"other-allocations-data" }}
+{{ teachers_data|json_script:"trade-teachers-data" }}
+{{ free_slots_data|json_script:"free-slots-data" }}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const translations = {
-        selectTimeSlotPrefix: "{% trans 'Select Time Slot:' %}",
-        noTimeSlotsFound: "{% trans 'No time slots found' %}",
-        noFreeSlotsFound: "{% trans 'No empty slots found for the selected duration' %}",
-        selectYourSlotFirst: "{% trans 'Select your own time slot first to see matching empty slots.' %}",
-        durationMismatch: "{% blocktrans %}Duration mismatch: Your class is %(offered_duration)s h, this is %(duration)s h{% endblocktrans %}",
-        alreadyRequested: "{% trans 'Already requested' %}",
-        selectedLabel: "{% trans 'Selected:' %}",
-        hour: "{% trans 'hour' %}",
-        hours: "{% trans 'hours' %}",
-        dayNames: {
-            MON: "{% trans 'Monday' %}",
-            TUE: "{% trans 'Tuesday' %}",
-            WED: "{% trans 'Wednesday' %}",
-            THU: "{% trans 'Thursday' %}",
-            FRI: "{% trans 'Friday' %}"
-        }
+document.addEventListener('DOMContentLoaded', function () {
+    const own = JSON.parse(document.getElementById('teacher-allocations-data').textContent);
+    const others = JSON.parse(document.getElementById('other-allocations-data').textContent);
+    const teachers = JSON.parse(document.getElementById('trade-teachers-data').textContent);
+    const free = JSON.parse(document.getElementById('free-slots-data').textContent);
+    const statsUrl = "{% url 'trade_request_allocation_stats' timetable_slug=timetable_slug %}";
+    const freeStatsUrl = "{% url 'trade_request_free_slot_stats' timetable_slug=timetable_slug %}";
+    const words = {
+        subject: "{% trans '-- Select a subject --' %}",
+        empty: "{% trans 'No empty slots found for the selected duration' %}",
+        none: "{% trans 'No time slots found' %}",
+        selected: "{% trans 'Selected:' %}",
+        students: "{% trans 'Students' %}", overlaps: "{% trans 'Overlaps' %}",
+        overlapWarning: "{% trans 'High student overlap' %}",
+        requested: "{% trans 'Already requested' %}",
+        matchingSlots: "{% trans 'Matching time slots:' %}",
+        noFilterMatches: "{% trans 'No time slots match these filters. Try another day or room.' %}",
+        noRoom: "{% trans 'No classroom assigned' %}",
+        days: {MON: "{% trans 'Monday' %}", TUE: "{% trans 'Tuesday' %}",
+               WED: "{% trans 'Wednesday' %}", THU: "{% trans 'Thursday' %}",
+               FRI: "{% trans 'Friday' %}"}
     };
-
-    function formatTemplate(str, params) {
-        let result = str;
-        Object.keys(params).forEach(key => {
-            result = result.replace(`%(${key})s`, params[key]);
-        });
-        return result;
-    }
-
-    // Parse allocation data from Django
-    const teacherAllocations = {{ teacher_allocations_json|safe }};
-    const otherAllocations = {{ other_allocations_json|safe }};
-    const teachersList = {{ teachers_json|safe }};
-    const freeSlots = {{ free_slots_json|safe }};
-    const allocationStatsUrl = "{% url 'trade_request_allocation_stats' timetable_slug=timetable_slug %}";
-    const freeSlotStatsUrl = "{% url 'trade_request_free_slot_stats' timetable_slug=timetable_slug %}";
-    const allocationStats = new Map();
-    const freeSlotStats = new Map();
-
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-
-    function renderSelectedInfo(alloc) {
-        const info = document.getElementById('desired-info');
-        if (!info) return;
-        const stats = allocationStats.get(alloc.id);
-        const ratio = stats && stats.n_students ? (stats.total_overlaps ?? 0) / stats.n_students : 0;
-        info.classList.toggle('overlap-danger', ratio > 0.10);
-        const statsText = stats ? ` • Students: ${stats.n_students ?? 0} • Overlaps: ${stats.total_overlaps ?? 0}` : '';
-        info.style.display = 'block';
-        info.innerHTML = `
-            <i class="fas fa-check-circle selected-info-icon"></i>
-            <strong>${translations.selectedLabel}</strong>
-            ${alloc.activity} • ${alloc.teachers} • ${alloc.classroom} • ${getDayName(alloc.day)} ${alloc.start} (+${alloc.duration}h)${statsText}
-        `;
-    }
-
-    function updateAllocationStatsInList() {
-        document.querySelectorAll('[data-stats-for]').forEach(node => {
-            const allocationId = Number(node.dataset.statsFor);
-            const stats = allocationStats.get(allocationId);
-            if (!stats) return;
-            const studentsNode = node.querySelector('.stats-students');
-            const overlapsNode = node.querySelector('.stats-overlaps');
-            if (studentsNode) studentsNode.textContent = stats.n_students ?? 0;
-            if (overlapsNode) overlapsNode.textContent = stats.total_overlaps ?? 0;
-        });
-
-        if (selectedDesired) {
-            renderSelectedInfo(selectedDesired);
-        }
-    }
-
-    function loadAllocationStats(allocationIds) {
-        const uniqueIds = Array.from(new Set(allocationIds.map(id => Number(id))));
-        const missingIds = uniqueIds.filter(id => !allocationStats.has(id));
-        if (missingIds.length === 0) {
-            updateAllocationStatsInList();
-            return;
-        }
-
-        fetch(allocationStatsUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken')
-            },
-            body: JSON.stringify({ allocation_ids: missingIds })
-        })
-            .then(response => response.ok ? response.json() : null)
-            .then(data => {
-                if (!data || !data.stats) return;
-                Object.keys(data.stats).forEach(id => {
-                    allocationStats.set(Number(id), data.stats[id]);
-                });
-                updateAllocationStatsInList();
-            })
-            .catch(() => {
-                // Silently ignore stats errors to avoid blocking UI.
-            });
-    }
-
-    function makeFreeSlotKey(slot) {
-        return `${slot.day}|${slot.start}|${slot.duration}|${slot.classroom_id}`;
-    }
-
-    function renderFreeSlotInfo(slot) {
-        const info = document.getElementById('free-slot-info');
-        if (!info) return;
-        const stats = freeSlotStats.get(makeFreeSlotKey(slot));
-        const ratio = stats && stats.n_students ? (stats.total_overlaps ?? 0) / stats.n_students : 0;
-        info.classList.toggle('overlap-danger', ratio > 0.10);
-        const statsText = stats ? ` • Students: ${stats.n_students ?? 0} • Overlaps: ${stats.total_overlaps ?? 0}` : '';
-        info.style.display = 'block';
-        info.innerHTML = `
-            <i class="fas fa-check-circle selected-info-icon"></i>
-            <strong>${translations.selectedLabel}</strong>
-            ${getDayName(slot.day)} ${slot.start} • ${slot.classroom} • ${slot.duration} ${slot.duration === 1 ? translations.hour : translations.hours}${statsText}
-        `;
-    }
-
-    function loadFreeSlotStats(offeredAllocationId, slot) {
-        const key = makeFreeSlotKey(slot);
-        if (freeSlotStats.has(key)) {
-            renderFreeSlotInfo(slot);
-            return;
-        }
-
-        fetch(freeSlotStatsUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken')
-            },
-            body: JSON.stringify({
-                offered_allocation_id: offeredAllocationId,
-                slot: {
-                    day: slot.day,
-                    start: slot.start,
-                    duration: slot.duration
-                }
-            })
-        })
-            .then(response => response.ok ? response.json() : null)
-            .then(data => {
-                if (!data || !data.stats) return;
-                freeSlotStats.set(key, data.stats);
-                renderFreeSlotInfo(slot);
-            })
-            .catch(() => {
-                // Silently ignore stats errors to avoid blocking UI.
-            });
-    }
-    
-    // State
-    let selectedTeacher = null;
-    let selectedSubject = null;
-    let selectedActivity = null;
-    let selectedDesired = null;
-    
-    // Form fields
-    const desiredField = document.getElementById('id_desired_allocation');
-    const desiredDay = document.getElementById('id_desired_day');
-    const desiredStartTime = document.getElementById('id_desired_start_time');
-    const desiredClassroom = document.getElementById('id_desired_classroom');
-    const desiredDuration = document.getElementById('id_desired_duration');
-    
-    // Populate teacher dropdown
+    const offered = document.getElementById('id_offered_allocation');
+    const desired = document.getElementById('id_desired_allocation');
+    const day = document.getElementById('id_desired_day');
+    const start = document.getElementById('id_desired_start_time');
+    const room = document.getElementById('id_desired_classroom');
+    const duration = document.getElementById('id_desired_duration');
     const teacherSelect = document.getElementById('teacher-select');
     const subjectSelect = document.getElementById('subject-select');
-    
-    // Populate teacher dropdown from pre-computed list
-    teachersList.forEach(teacher => {
-        const option = document.createElement('option');
-        option.value = teacher.name;
-        option.textContent = `${teacher.name} (${teacher.count} slots)`;
+    const subjectGroup = document.getElementById('subject-select-group');
+    const swapList = document.getElementById('allocation-final-list');
+    const emptyList = document.getElementById('free-slot-list');
+    const swapInfo = document.getElementById('desired-info');
+    const emptyInfo = document.getElementById('free-slot-info');
+    const swapDayFilter = document.getElementById('swap-day-filter');
+    const swapRoomFilter = document.getElementById('swap-room-filter');
+    const freeDayFilter = document.getElementById('free-day-filter');
+    const freeRoomFilter = document.getElementById('free-room-filter');
+    const swapCount = document.getElementById('swap-slot-count');
+    const freeCount = document.getElementById('free-slot-count');
+    const csrf = document.querySelector('#trade-form [name=csrfmiddlewaretoken]').value;
+    let chosenFreeKey = null;
+
+    const ownSlot = () => own.find(item => String(item.id) === offered.value);
+    const freeKey = (allocation, slot) =>
+        `${allocation.id}|${slot.timetable_id}|${slot.day}|${slot.start}|${slot.duration}|${slot.classroom_id}`;
+    const show = (element, text) => { element.textContent = text; element.hidden = false; };
+    const highOverlap = stats => !!stats && stats.n_students > 0 &&
+        stats.total_overlaps / stats.n_students > 0.10;
+    const statsText = stats => `${words.students}: ${stats.n_students} · ${words.overlaps}: ` +
+        `${stats.total_overlaps}${highOverlap(stats) ? ` · ${words.overlapWarning}` : ''}`;
+    const clearChoices = () => {
+        chosenFreeKey = null;
+        desired.value = '';
+        day.value = '';
+        start.value = '';
+        room.value = '';
+        duration.value = '';
+        swapInfo.hidden = true;
+        emptyInfo.hidden = true;
+        swapInfo.classList.remove('overlap-danger');
+        emptyInfo.classList.remove('overlap-danger');
+        for (const button of document.querySelectorAll('.wizard-allocation-item')) {
+            button.setAttribute('aria-pressed', 'false');
+            button.classList.remove('selected');
+        }
+    };
+
+    function row(list, title, detail, key, onSelect) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'wizard-allocation-item';
+        button.setAttribute('aria-pressed', 'false');
+        button.dataset.key = key;
+        const main = document.createElement('span');
+        main.className = 'wizard-allocation-main';
+        const name = document.createElement('strong');
+        name.className = 'wizard-allocation-day-time';
+        name.textContent = title;
+        const description = document.createElement('span');
+        description.className = 'wizard-allocation-details';
+        description.textContent = detail;
+        main.append(name, description);
+        button.append(main);
+        if (onSelect) button.addEventListener('click', () => {
+            clearChoices();
+            button.setAttribute('aria-pressed', 'true');
+            button.classList.add('selected');
+            onSelect();
+        });
+        else button.disabled = true;
+        list.appendChild(button);
+        return button;
+    }
+
+    function fetchStats(url, payload, update) {
+        fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json',
+            'X-CSRFToken': csrf}, body: JSON.stringify(payload)})
+            .then(response => response.ok ? response.json() : null)
+            .then(data => { if (data) update(data); })
+            .catch(() => {}); // Supplementary counts must never block selection.
+    }
+
+    // These are browsing controls only; they do not submit trade preferences.
+    for (const filter of [swapDayFilter, freeDayFilter]) {
+        for (const [code, label] of Object.entries(words.days)) {
+            filter.appendChild(new Option(label, code));
+        }
+    }
+    const roomKey = slot => slot.classroom_id == null ? 'unassigned' : String(slot.classroom_id);
+    function populateRoomFilter(filter, slots) {
+        const rooms = new Map(slots.map(slot => [roomKey(slot),
+            slot.classroom_id == null ? words.noRoom : slot.classroom]));
+        [...rooms.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([id, name]) => {
+            filter.appendChild(new Option(name, id));
+        });
+    }
+    populateRoomFilter(swapRoomFilter, others);
+    populateRoomFilter(freeRoomFilter, free);
+    const matchesFilters = (slot, dayFilter, roomFilter) =>
+        (!dayFilter.value || slot.day === dayFilter.value) &&
+        (!roomFilter.value || roomKey(slot) === roomFilter.value);
+
+    teachers.forEach(teacher => {
+        const option = new Option(`${teacher.name} (${teacher.count})`, teacher.id);
         teacherSelect.appendChild(option);
     });
-    
-    // Handle teacher selection
-    teacherSelect.addEventListener('change', function() {
-        selectedTeacher = this.value;
-        selectedSubject = null;
-        subjectSelect.value = '';
-        
-        // Clear the allocation list when teacher changes
-        document.getElementById('allocation-final-list').innerHTML = '';
-        
-        // Clear desired allocation selection
-        desiredField.value = '';
-        selectedDesired = null;
-        document.getElementById('desired-info').style.display = 'none';
-        
-        if (selectedTeacher) {
-            // Show subject dropdown and populate it
-            document.getElementById('subject-select-group').style.display = 'block';
-            populateSubjectDropdown();
-            
-            // Keep placeholder visible until subject is selected
-            // Disable option 2 when a teacher is selected
-            updateOptionStates(true, false);
-        } else {
-            // No teacher selected - hide subject dropdown
-            document.getElementById('subject-select-group').style.display = 'none';
-            // Show placeholder
-            document.getElementById('option-1-placeholder').style.display = 'block';
-            document.getElementById('option-1-content').style.display = 'none';
-            
-            // Re-enable both options when going back
-            checkOptionStates();
-        }
-    });
-    
-    // Populate subject dropdown based on selected teacher
-    function populateSubjectDropdown() {
-        subjectSelect.innerHTML = '<option value="">-- Select a subject --</option>';
-        
-        // Filter allocations by selected teacher
-        const teacherAllocsFiltered = otherAllocations.filter(alloc => 
-            alloc.teachers.toLowerCase().includes(selectedTeacher.toLowerCase())
-        );
-        
-        // Group by activity/subject
-        const subjectMap = new Map();
-        teacherAllocsFiltered.forEach(alloc => {
-            if (!subjectMap.has(alloc.activity)) {
-                subjectMap.set(alloc.activity, []);
-            }
-            subjectMap.get(alloc.activity).push(alloc);
-        });
-        
-        // Sort subjects alphabetically
-        const subjects = Array.from(subjectMap.entries())
-            .map(([name, allocations]) => ({
-                name,
-                count: allocations.length
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name));
-        
-        subjects.forEach(subject => {
-            const option = document.createElement('option');
-            option.value = subject.name;
-            option.textContent = `${subject.name} (${subject.count} slots)`;
-            subjectSelect.appendChild(option);
-        });
+    function renderSubjects() {
+        subjectSelect.replaceChildren(new Option(words.subject, ''));
+        subjectGroup.hidden = !teacherSelect.value;
+        const names = [...new Set(others.filter(item =>
+            item.teacher_ids.includes(Number(teacherSelect.value))).map(item => item.activity))];
+        names.sort((a, b) => a.localeCompare(b));
+        names.forEach(name => subjectSelect.appendChild(new Option(name, name)));
     }
-    
-    // Handle subject selection
-    subjectSelect.addEventListener('change', function() {
-        selectedSubject = this.value;
-        if (selectedSubject) {
-            selectedActivity = selectedSubject;
-            // Hide placeholder, show option 1 content
-            document.getElementById('option-1-placeholder').style.display = 'none';
-            document.getElementById('option-1-content').style.display = 'block';
-            // Start with final allocation list
-            goToFinalList();
-        } else {
-            // Subject cleared - show placeholder, hide content
-            document.getElementById('option-1-placeholder').style.display = 'block';
-            document.getElementById('option-1-content').style.display = 'none';
-        }
-    });
-    
-    // Direct function to show final allocation list (skip steps 1-2)
-    function goToFinalList() {
-        // Simply ensure the wizard content is visible (it's already marked as active in HTML)
-        const wizardContent = document.getElementById('wizard-step-3');
-        if (wizardContent) {
-            wizardContent.classList.add('active');
-        }
-        
-        buildFinalAllocationList();
-    }
-    
-    function buildFinalAllocationList() {
-        document.getElementById('step3-title').textContent = `${translations.selectTimeSlotPrefix} ${selectedSubject}`;
-        
-        // Filter allocations by teacher and subject
-        const finalAllocations = otherAllocations.filter(alloc => 
-            alloc.teachers.toLowerCase().includes(selectedTeacher.toLowerCase()) &&
-            alloc.activity === selectedSubject
-        );
-        
-        // Sort by day and time
-        const dayOrder = {MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5};
-        finalAllocations.sort((a, b) => {
-            if (dayOrder[a.day] !== dayOrder[b.day]) {
-                return dayOrder[a.day] - dayOrder[b.day];
-            }
-            return a.start.localeCompare(b.start);
-        });
-        
-        const list = document.getElementById('allocation-final-list');
-        list.innerHTML = '';
-        
-        if (finalAllocations.length === 0) {
-            list.innerHTML = `<div class="wizard-no-results"><i class="fas fa-search"></i><br>${translations.noTimeSlotsFound}</div>`;
+    function renderSwaps() {
+        swapList.replaceChildren();
+        const selected = ownSlot();
+        const matches = others.filter(item => item.activity === subjectSelect.value &&
+            item.teacher_ids.includes(Number(teacherSelect.value)) &&
+            matchesFilters(item, swapDayFilter, swapRoomFilter));
+        document.getElementById('option-1-placeholder').hidden = !!subjectSelect.value;
+        swapCount.hidden = !subjectSelect.value;
+        if (!subjectSelect.value) return;
+        show(swapCount, `${words.matchingSlots} ${matches.length}`);
+        if (!matches.length) {
+            swapList.textContent = swapDayFilter.value || swapRoomFilter.value ? words.noFilterMatches : words.none;
             return;
         }
-        
-        // Get the offered allocation's duration
-        const offeredSelect = document.getElementById('id_offered_allocation');
-        const offeredId = offeredSelect ? offeredSelect.value : null;
-        const offeredAlloc = teacherAllocations.find(a => a.id == offeredId);
-        const offeredDuration = offeredAlloc ? offeredAlloc.duration : null;
-        
-        finalAllocations.forEach(alloc => {
-            const item = document.createElement('div');
-            item.className = 'wizard-allocation-item';
-            const durationMismatch = offeredDuration && alloc.duration !== offeredDuration;
-            
-            if (durationMismatch) {
-                item.classList.add('duration-warning');
-            }
-            
-            item.dataset.id = alloc.id;
-            
-            let warningHtml = '';
-            if (durationMismatch) {
-                warningHtml = `
-                    <div class="duration-warning-text">
-                        <i class="fas fa-exclamation-triangle"></i>
-                        ${formatTemplate(translations.durationMismatch, {offered_duration: offeredDuration, duration: alloc.duration})}
-                    </div>
-                `;
-            }
-            
-            item.innerHTML = `
-                <div class="wizard-allocation-main">
-                    <div class="wizard-allocation-day-time">
-                        <i class="fas fa-calendar-day"></i>
-                        ${getDayName(alloc.day)}, ${alloc.start}
-                    </div>
-                    <div class="wizard-allocation-details">
-                        <i class="fas fa-door-open"></i> ${alloc.classroom}
-                        <i class="fas fa-clock" style="margin-left: 12px;"></i> ${alloc.duration} ${alloc.duration === 1 ? translations.hour : translations.hours}
-                    </div>
-                    <div class="wizard-allocation-details" data-stats-for="${alloc.id}">
-                        <i class="fas fa-user-graduate"></i> Students: <span class="stats-students">...</span>
-                        <i class="fas fa-user-clock" style="margin-left: 12px;"></i> Overlaps: <span class="stats-overlaps">...</span>
-                    </div>
-                    ${warningHtml}
-                </div>
-                <div class="wizard-allocation-badge">
-                    <i class="fas fa-hourglass-half" style="font-size: 0.85em; margin-right: 4px;"></i>
-                    ${alloc.duration}h
-                </div>
-            `;
-            item.addEventListener('click', () => selectDesired(alloc));
-            list.appendChild(item);
+        const dayOrder = {MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4};
+        matches.sort((a, b) => dayOrder[a.day] - dayOrder[b.day] || a.start.localeCompare(b.start));
+        const nodes = new Map();
+        matches.forEach(item => {
+            const mismatch = selected && selected.duration !== item.duration;
+            const detail = `${item.activity} · ${item.classroom} · ${item.duration}h` +
+                (mismatch ? ` · ${selected.duration}h / ${item.duration}h` : '');
+            const button = row(swapList, `${words.days[item.day] || item.day} ${item.start}`,
+                detail, String(item.id), () => {
+                    desired.value = String(item.id);
+                    const stats = nodes.get(item.id);
+                    show(swapInfo, `${words.selected} ${words.days[item.day] || item.day} ${item.start} · ` +
+                        `${item.activity} · ${item.classroom} · ${item.duration}h` +
+                        (stats ? ` · ${statsText(stats)}` : ''));
+                    swapInfo.classList.toggle('overlap-danger', highOverlap(stats));
+                });
+            if (mismatch) button.classList.add('duration-warning');
         });
-
-        loadAllocationStats(finalAllocations.map(alloc => alloc.id));
+        for (let i = 0; i < matches.length; i += 100) {
+            fetchStats(statsUrl, {allocation_ids: matches.slice(i, i + 100).map(item => item.id)}, data => {
+                Object.entries(data.stats || {}).forEach(([id, stats]) => {
+                    const text = statsText(stats);
+                    nodes.set(Number(id), stats);
+                    const button = [...swapList.querySelectorAll('button')].find(node => node.dataset.key === id);
+                    if (button) {
+                        let line = button.querySelector('.allocation-stats');
+                        if (!line) {
+                            line = document.createElement('span');
+                            line.className = 'wizard-allocation-details allocation-stats';
+                            button.firstChild.appendChild(line);
+                        }
+                        line.textContent = text;
+                    }
+                    if (desired.value === id && button) {
+                        const selected = matches.find(item => String(item.id) === id);
+                        show(swapInfo, `${words.selected} ${words.days[selected.day] || selected.day} ` +
+                            `${selected.start} · ${selected.activity} · ${selected.classroom} · ` +
+                            `${selected.duration}h · ${text}`);
+                        swapInfo.classList.toggle('overlap-danger', highOverlap(stats));
+                    }
+                });
+            });
+        }
     }
-
-    function getSelectedOfferedAllocation() {
-        const offeredSelect = document.getElementById('id_offered_allocation');
-        const offeredId = offeredSelect ? offeredSelect.value : null;
-        if (!offeredId) return null;
-        return teacherAllocations.find(a => a.id == offeredId) || null;
-    }
-
-    function buildFreeSlotList() {
+    function renderFree() {
+        emptyList.replaceChildren();
+        const allocation = ownSlot();
         const placeholder = document.getElementById('free-slot-placeholder');
-        const list = document.getElementById('free-slot-list');
-        const info = document.getElementById('free-slot-info');
-
-        const offeredAlloc = getSelectedOfferedAllocation();
-        if (!offeredAlloc) {
-            placeholder.style.display = 'block';
-            placeholder.innerHTML = `
-                <i class="fas fa-hand-pointer" style="font-size: 2em; margin-bottom: 10px; display: block;"></i>
-                <p style="margin: 0;">${translations.selectYourSlotFirst}</p>
-            `;
-            list.style.display = 'none';
-            list.innerHTML = '';
-            info.style.display = 'none';
+        placeholder.hidden = !!allocation;
+        freeCount.hidden = !allocation;
+        if (!allocation) return;
+        const rooms = allocation.preferred_classroom_ids;
+        const matches = free.filter(slot => slot.duration === allocation.duration &&
+            matchesFilters(slot, freeDayFilter, freeRoomFilter) &&
+            slot.timetable_id === allocation.timetable_id && rooms.includes(slot.classroom_id) &&
+            slot.classroom_capacity >= allocation.min_capacity &&
+            (!(slot.allowed_starts_by_type[allocation.activity_type] || []).length ||
+                slot.allowed_starts_by_type[allocation.activity_type].includes(slot.start)));
+        show(freeCount, `${words.matchingSlots} ${matches.length}`);
+        if (!matches.length) {
+            emptyList.textContent = freeDayFilter.value || freeRoomFilter.value ? words.noFilterMatches : words.empty;
             return;
         }
-
-        const preferredClassroomIds = Array.isArray(offeredAlloc.preferred_classroom_ids)
-            ? offeredAlloc.preferred_classroom_ids.map(id => Number(id))
-            : [];
-        const hasRoomLimit = preferredClassroomIds.length > 0;
-        const minCapacity = Number.isFinite(offeredAlloc.min_capacity)
-            ? offeredAlloc.min_capacity
-            : null;
-
-        const filteredSlots = freeSlots.filter(slot =>
-            slot.duration === offeredAlloc.duration &&
-            slot.timetable_id === offeredAlloc.timetable_id &&
-            (!hasRoomLimit || preferredClassroomIds.includes(Number(slot.classroom_id))) &&
-            (minCapacity === null || Number(slot.classroom_capacity) >= minCapacity)
-        );
-
-        placeholder.style.display = 'none';
-        list.style.display = 'block';
-        list.innerHTML = '';
-
-        if (filteredSlots.length === 0) {
-            list.innerHTML = `<div class="wizard-no-results"><i class="fas fa-search"></i><br>${translations.noFreeSlotsFound}</div>`;
-            info.style.display = 'none';
-            return;
-        }
-
-        const dayOrder = {MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5};
-        filteredSlots.sort((a, b) => {
-            if (dayOrder[a.day] !== dayOrder[b.day]) {
-                return dayOrder[a.day] - dayOrder[b.day];
-            }
-            if (a.start !== b.start) {
-                return a.start.localeCompare(b.start);
-            }
-            return a.classroom.localeCompare(b.classroom);
-        });
-
-        filteredSlots.forEach(slot => {
-            const item = document.createElement('div');
-            item.className = 'wizard-allocation-item';
-            item.dataset.day = slot.day;
-            item.dataset.start = slot.start;
-            item.dataset.classroomId = slot.classroom_id;
-
-            if (slot.is_requested) {
-                item.classList.add('requested');
-            }
-
-            item.innerHTML = `
-                <div class="wizard-allocation-main">
-                    <div class="wizard-allocation-day-time">
-                        <i class="fas fa-calendar-day"></i>
-                        ${getDayName(slot.day)}, ${slot.start}
-                    </div>
-                    <div class="wizard-allocation-details">
-                        <i class="fas fa-door-open"></i> ${slot.classroom}
-                        <i class="fas fa-clock" style="margin-left: 12px;"></i> ${slot.duration} ${slot.duration === 1 ? translations.hour : translations.hours}
-                    </div>
-                </div>
-                <div class="wizard-allocation-badge">
-                    <i class="fas fa-check" style="font-size: 0.85em; margin-right: 4px;"></i>
-                    ${slot.duration}h
-                </div>
-            `;
-
-            if (slot.is_requested) {
-                const details = item.querySelector('.wizard-allocation-details');
-                if (details) {
-                    details.insertAdjacentHTML(
-                        'beforeend',
-                        ` <span style="color: #c0392b; font-weight: 600;">${translations.alreadyRequested}</span>`
-                    );
-                }
-            } else {
-                item.addEventListener('click', () => selectFreeSlot(slot));
-            }
-            list.appendChild(item);
-        });
-    }
-
-    function selectFreeSlot(slot) {
-        desiredField.value = '';
-        selectedDesired = null;
-
-        document.querySelectorAll('#allocation-final-list .wizard-allocation-item').forEach(item => {
-            item.classList.remove('selected');
-        });
-
-        if (desiredDay) desiredDay.value = slot.day;
-        if (desiredStartTime) desiredStartTime.value = slot.start;
-        if (desiredClassroom) desiredClassroom.value = slot.classroom_id;
-        if (desiredDuration) desiredDuration.value = slot.duration;
-
-        document.querySelectorAll('#free-slot-list .wizard-allocation-item').forEach(item => {
-            const isMatch = item.dataset.day === slot.day &&
-                item.dataset.start === slot.start &&
-                item.dataset.classroomId == slot.classroom_id;
-            item.classList.toggle('selected', isMatch);
-        });
-
-        renderFreeSlotInfo(slot);
-
-        const desiredInfo = document.getElementById('desired-info');
-        if (desiredInfo) desiredInfo.style.display = 'none';
-
-        const offeredAlloc = getSelectedOfferedAllocation();
-        if (offeredAlloc) {
-            loadFreeSlotStats(offeredAlloc.id, slot);
-        }
-
-        updateOptionStates(false, true);
-    }
-    
-    function selectDesired(alloc) {
-        selectedDesired = alloc;
-        desiredField.value = alloc.id;
-        
-        // Clear criteria fields
-        desiredDay.value = '';
-        desiredStartTime.value = '';
-        
-        // Update visual selection in wizard
-        document.querySelectorAll('.wizard-allocation-item').forEach(item => {
-            item.classList.toggle('selected', item.dataset.id == alloc.id);
-        });
-        
-        renderSelectedInfo(alloc);
-    }
-    
-    function getDayName(code) {
-        return translations.dayNames[code] || code;
-    }
-    
-    // Clear desired allocation if criteria are used
-    [desiredDay, desiredStartTime].forEach(field => {
-        field.addEventListener('change', function() {
-            const hasCriteria = desiredDay.value !== '' || 
-                              desiredStartTime.value !== '';
-            
-            if (hasCriteria) {
-                desiredField.value = '';
-                selectedDesired = null;
-                document.querySelectorAll('.wizard-allocation-item').forEach(item => {
-                    item.classList.remove('selected');
+        const dayOrder = {MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4};
+        matches.sort((a, b) => dayOrder[a.day] - dayOrder[b.day] ||
+            a.start.localeCompare(b.start) || a.classroom.localeCompare(b.classroom));
+        matches.forEach(slot => {
+            const key = freeKey(allocation, slot);
+            const button = row(emptyList, `${words.days[slot.day] || slot.day} ${slot.start}`,
+                `${slot.classroom} · ${slot.duration}h${slot.is_requested ? ` · ${words.requested}` : ''}`,
+                key, slot.is_requested ? null : () => {
+                    chosenFreeKey = key;
+                    day.value = slot.day;
+                    start.value = slot.start;
+                    room.value = String(slot.classroom_id);
+                    duration.value = String(slot.duration);
+                    show(emptyInfo, `${words.selected} ${words.days[slot.day] || slot.day} ${slot.start} · ${slot.classroom}`);
+                    fetchStats(freeStatsUrl, {offered_allocation_id: allocation.id, slot: {
+                        day: slot.day, start: slot.start, duration: slot.duration}}, data => {
+                        if (chosenFreeKey === key && data.stats) {
+                            show(emptyInfo, `${words.selected} ${words.days[slot.day] || slot.day} ` +
+                                `${slot.start} · ${slot.classroom} · ${statsText(data.stats)}`);
+                            emptyInfo.classList.toggle('overlap-danger', highOverlap(data.stats));
+                        }
+                    });
                 });
-                document.getElementById('desired-info').style.display = 'none';
-                
-                // Mark option 2 as active, disable option 1
-                updateOptionStates(false, true);
-            }
-        });
-    });
-    
-    // Handle mutual exclusivity between options
-    function updateOptionStates(option1Active, option2Active) {
-        const option1 = document.getElementById('option-1-container');
-        const option2 = document.getElementById('option-2-container');
-        
-        if (option1Active) {
-            option1.classList.add('active');
-            option1.classList.remove('disabled');
-            option2.classList.remove('active');
-            option2.classList.add('disabled');
-        } else if (option2Active) {
-            option2.classList.add('active');
-            option2.classList.remove('disabled');
-            option1.classList.remove('active');
-            option1.classList.add('disabled');
-        } else {
-            // Neither active - both enabled
-            option1.classList.remove('active', 'disabled');
-            option2.classList.remove('active', 'disabled');
-        }
-    }
-    
-    // Override selectDesired to update option states
-    const originalSelectDesired = selectDesired;
-    selectDesired = function(alloc) {
-        // Clear criteria fields first
-        desiredDay.value = '';
-        desiredStartTime.value = '';
-        if (desiredClassroom) {
-            desiredClassroom.value = '';
-        }
-        if (desiredDuration) {
-            desiredDuration.value = '';
-        }
-
-        const freeSlotInfo = document.getElementById('free-slot-info');
-        if (freeSlotInfo) {
-            freeSlotInfo.style.display = 'none';
-        }
-        document.querySelectorAll('#free-slot-list .wizard-allocation-item').forEach(item => {
-            item.classList.remove('selected');
-        });
-        
-        // Call original function
-        selectedDesired = alloc;
-        desiredField.value = alloc.id;
-        
-        // Update visual selection in wizard
-        document.querySelectorAll('.wizard-allocation-item').forEach(item => {
-            item.classList.toggle('selected', item.dataset.id == alloc.id);
-        });
-        
-        renderSelectedInfo(alloc);
-        
-        // Mark option 1 as active, disable option 2
-        updateOptionStates(true, false);
-    };
-    
-    // Monitor changes to detect when to clear option states
-    function checkOptionStates() {
-        const hasDesiredAlloc = desiredField.value !== '';
-        const hasCriteria = desiredDay.value !== '' || 
-                          desiredStartTime.value !== '' ||
-                          (desiredClassroom && desiredClassroom.value !== '');
-        
-        if (hasDesiredAlloc) {
-            updateOptionStates(true, false);
-        } else if (hasCriteria) {
-            updateOptionStates(false, true);
-        } else {
-            updateOptionStates(false, false);
-        }
-    }
-    
-    // Add listeners to time preference fields
-    desiredDay.addEventListener('change', function() {
-        if (this.value !== '') {
-            updateOptionStates(false, true);
-        } else {
-            checkOptionStates();
-        }
-    });
-    
-    desiredStartTime.addEventListener('change', function() {
-        if (this.value !== '') {
-            updateOptionStates(false, true);
-        } else {
-            checkOptionStates();
-        }
-    });
-    
-    // Add classroom field to the monitoring
-    if (desiredClassroom) {
-        desiredClassroom.addEventListener('change', function() {
-            if (this.value !== '') {
-                desiredField.value = '';
-                selectedDesired = null;
-                document.querySelectorAll('.wizard-allocation-item').forEach(item => {
-                    item.classList.remove('selected');
-                });
-                document.getElementById('desired-info').style.display = 'none';
-                updateOptionStates(false, true);
-            } else {
-                checkOptionStates();
-            }
+            if (slot.is_requested) button.classList.add('requested');
         });
     }
 
-    // Rebuild free slot list when offered allocation changes
-    const offeredSelect = document.getElementById('id_offered_allocation');
-    if (offeredSelect) {
-        offeredSelect.addEventListener('change', function() {
-            if (desiredDay) desiredDay.value = '';
-            if (desiredStartTime) desiredStartTime.value = '';
-            if (desiredClassroom) desiredClassroom.value = '';
-            if (desiredDuration) desiredDuration.value = '';
-            const freeSlotInfo = document.getElementById('free-slot-info');
-            if (freeSlotInfo) freeSlotInfo.style.display = 'none';
-            buildFreeSlotList();
-            checkOptionStates();
+    offered.addEventListener('change', () => { clearChoices(); renderSwaps(); renderFree(); });
+    teacherSelect.addEventListener('change', () => {
+        if (desired.value) clearChoices();
+        renderSubjects();
+        renderSwaps();
+    });
+    subjectSelect.addEventListener('change', () => {
+        if (desired.value) clearChoices();
+        renderSwaps();
+    });
+    for (const filter of [swapDayFilter, swapRoomFilter]) {
+        filter.addEventListener('change', () => {
+            if (desired.value) clearChoices();
+            renderSwaps();
         });
     }
-    
-    // Check states on page load
-    checkOptionStates();
-    buildFreeSlotList();
-    
-    function getDayName(code) {
-        return translations.dayNames[code] || code;
+    for (const filter of [freeDayFilter, freeRoomFilter]) {
+        filter.addEventListener('change', () => {
+            if (chosenFreeKey !== null || (!desired.value && (day.value || start.value || room.value))) {
+                clearChoices();
+            }
+            renderFree();
+        });
     }
-    
-    // Pre-select if form has initial value for desired allocation
-    if (desiredField.value) {
-        const alloc = otherAllocations.find(a => a.id == desiredField.value);
-        if (alloc) selectDesired(alloc);
+
+    const initialDesired = desired.value;
+    const initialDay = day.value;
+    const initialStart = start.value;
+    const initialRoom = room.value;
+    const initialDuration = duration.value;
+    renderFree();
+    if (initialDesired) {
+        const match = others.find(item => String(item.id) === initialDesired);
+        if (match && match.teacher_ids.length) {
+            teacherSelect.value = String(match.teacher_ids[0]);
+            renderSubjects();
+            subjectSelect.value = match.activity;
+            renderSwaps();
+            const button = [...swapList.querySelectorAll('button')].find(node => node.dataset.key === initialDesired);
+            if (button) button.click();
+        }
+    } else if (initialDay && initialStart && initialRoom) {
+        const allocation = ownSlot();
+        const slot = allocation && free.find(item => item.timetable_id === allocation.timetable_id &&
+            item.day === initialDay && item.start === initialStart &&
+            String(item.classroom_id) === initialRoom &&
+            (!initialDuration || String(item.duration) === initialDuration));
+        const key = slot && freeKey(allocation, slot);
+        const button = key && [...emptyList.querySelectorAll('button')].find(node => node.dataset.key === key);
+        if (button && !button.disabled) button.click();
     }
 });
 </script>

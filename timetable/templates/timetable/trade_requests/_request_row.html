@@ -1,0 +1,54 @@
+{% load i18n %}
+<div class="trade-card">
+    <div class="trade-card-header">
+        <h3><a href="{% url 'trade_request_detail' timetable_slug request.pk %}">
+            {% if incoming %}{{ request.requesting_teacher }}{% else %}{% trans "Trade Request" %} #{{ request.pk }} · {{ request.requesting_teacher }}{% endif %}
+        </a></h3>
+        <span class="status-badge status-{{ request.status|lower }}">{{ request.get_status_display }}</span>
+        <small class="text-muted">{{ request.created_at|date:"M d, Y H:i" }}</small>
+    </div>
+
+    {% include "timetable/trade_requests/_request_slots.html" with trade_request=request %}
+    {% if request.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ request.reason }}</p>{% endif %}
+    {% if request.matched_with %}
+        <p class="matched-info">
+            {% trans "Matched with" %}:
+            <a href="{% url 'trade_request_detail' timetable_slug request.matched_with.pk %}">{{ request.matched_with.requesting_teacher }}</a>
+        </p>
+    {% endif %}
+    {% if request.status == 'REJECTED' %}
+        {% if request.teacher_rejected_by %}
+            <p class="rejection-box">{% trans "Rejected by" %} {{ request.teacher_rejected_by }}{% if request.teacher_rejection_reason %}: {{ request.teacher_rejection_reason }}{% endif %}</p>
+        {% elif request.approval_notes %}
+            <p class="rejection-box">{% trans "Admin Rejection" %}: {{ request.approval_notes }}</p>
+        {% endif %}
+    {% endif %}
+
+    <div class="trade-card-actions">
+        {% if incoming and request.status == 'OPEN' and request.can_respond %}
+            <form method="post" action="{% url 'respond_to_trade_request' timetable_slug request.pk %}">
+                {% csrf_token %}
+                {% if request.matching_allocations %}
+                <label for="offered-{{ request.pk }}">{% trans "Choose the slot you will offer" %}</label>
+                <select name="offered_allocation" id="offered-{{ request.pk }}" required>
+                    <option value="">{% trans "Select a time slot" %}</option>
+                    {% for allocation in request.matching_allocations %}
+                    <option value="{{ allocation.pk }}">{{ allocation }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                <button type="submit" class="btn">{% trans "Accept Trade" %}</button>
+            </form>
+        {% endif %}
+        {% if incoming and request.status == 'OPEN' and request.can_reject %}
+            <a href="{% url 'reject_trade_request' timetable_slug request.pk %}" class="btn">{% trans "Reject" %}</a>
+        {% endif %}
+        <a href="{% url 'trade_request_detail' timetable_slug request.pk %}" class="btn btn-sm">{% trans "View Details" %}</a>
+        {% if user.teacher == request.requesting_teacher and request.status in 'OPEN,MATCHED,PENDING_APPROVAL' %}
+            <form method="post" action="{% url 'cancel_trade_request' timetable_slug request.pk %}" onsubmit="return confirm('{% trans "Are you sure you want to cancel this trade request?" %}');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-reject">{% trans "Cancel Request" %}</button>
+            </form>
+        {% endif %}
+    </div>
+</div>

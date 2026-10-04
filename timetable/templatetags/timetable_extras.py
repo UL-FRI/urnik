@@ -3,6 +3,7 @@ import re
 from django import template
 from django.conf import settings
 from django.utils.safestring import mark_safe
+from django.utils.translation import get_language, ngettext
 
 register = template.Library()
 
@@ -54,6 +55,8 @@ def format_time(time_str):
     """Format time string to be more readable (e.g., '08:00' -> '8:00 AM')"""
     if not time_str:
         return time_str
+    if (get_language() or '').startswith('sl'):
+        return time_str
     try:
         hour, minute = time_str.split(':')
         hour = int(hour)
@@ -75,10 +78,7 @@ def format_duration(hours):
     if not hours:
         return ""
     hours = int(hours)
-    if hours == 1:
-        return "1 hour"
-    else:
-        return f"{hours} hours"
+    return ngettext('%(count)s hour', '%(count)s hours', hours) % {'count': hours}
 
 
 @register.filter

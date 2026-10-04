@@ -305,13 +305,25 @@ class TradeRequestAdmin(ImportExportActionModelAdmin):
     
     def mark_as_cancelled(self, request, queryset):
         """Mark selected trade requests as cancelled."""
-        updated = queryset.filter(status__in=['OPEN', 'MATCHED']).update(status='CANCELLED')
+        updated = 0
+        for trade_request in queryset.filter(status__in=['OPEN', 'MATCHED', 'PENDING_APPROVAL']):
+            try:
+                trade_request.cancel()
+                updated += 1
+            except ValueError:
+                continue
         self.message_user(request, f"{updated} trade requests marked as cancelled.")
     mark_as_cancelled.short_description = "Mark selected requests as cancelled"
     
     def mark_as_expired(self, request, queryset):
         """Mark selected trade requests as expired."""
-        updated = queryset.filter(status__in=['OPEN', 'MATCHED']).update(status='EXPIRED')
+        updated = 0
+        for trade_request in queryset.filter(status__in=['OPEN', 'MATCHED', 'PENDING_APPROVAL']):
+            try:
+                trade_request.cancel(expired=True)
+                updated += 1
+            except ValueError:
+                continue
         self.message_user(request, f"{updated} trade requests marked as expired.")
     mark_as_expired.short_description = "Mark selected requests as expired"
     

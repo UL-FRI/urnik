@@ -8,6 +8,8 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
@@ -317,6 +319,12 @@ class TradeRequest(models.Model):
         ('CANCELLED', gettext_lazy('Cancelled')),
         ('EXPIRED', gettext_lazy('Expired')),
     ]
+
+    destination_invalidated = models.BooleanField(
+        default=False,
+        editable=False,
+        help_text="The requested destination cannot be verified and must be reconfirmed in a new request.",
+    )
     
     # The teacher making the request
     requesting_teacher = models.ForeignKey(
@@ -507,11 +515,11 @@ class TradeRequest(models.Model):
         # Only check this if both fields are set (during form validation, requesting_teacher might not be set yet)
         if hasattr(self, 'offered_allocation') and self.offered_allocation and hasattr(self, 'requesting_teacher') and self.requesting_teacher:
             if not self.offered_allocation.teachers.filter(id=self.requesting_teacher.id).exists():
-                raise ValidationError("You can only trade allocations that you teach.")
+                raise ValidationError(_("You can only trade allocations that you teach."))
         
         # Ensure desired allocation criteria are not conflicting
-        if hasattr(self, 'desired_allocation') and self.desired_allocation and (self.desired_day or self.desired_start_time or self.desired_duration):
-            raise ValidationError("Cannot specify both a specific desired allocation and desired criteria.")
+        if hasattr(self, 'desired_allocation') and self.desired_allocation and (self.desired_day or self.desired_start_time or self.desired_duration or self.desired_classroom_id):
+            raise ValidationError(_("Cannot specify both a specific desired allocation and desired criteria."))
     
     def save(self, *args, **kwargs):
         """Save the trade request without automatic matching to prevent admin hanging."""
@@ -586,6 +594,12 @@ class TradeRequest(models.Model):
         
         if self.status != 'OPEN' or other_request.status != 'OPEN':
             return False
+
+        if self.destination_invalidated or other_request.destination_invalidated:
+            return False
+
+        if self.offered_allocation.timetable_id != other_request.offered_allocation.timetable_id:
+            return False
         
         if self.requesting_teacher == other_request.requesting_teacher:
             return False
@@ -623,6 +637,9 @@ class TradeRequest(models.Model):
         
         if request.desired_duration and allocation.duration != request.desired_duration:
             return False
+
+        if request.desired_classroom_id and allocation.classroom_id != request.desired_classroom_id:
+            return False
         
         return True
     
@@ -630,7 +647,8 @@ class TradeRequest(models.Model):
         """Find all potential matching trade requests for this request."""
         # Use select_related and prefetch_related to avoid N+1 queries
         potential_matches = TradeRequest.objects.filter(
-            status='OPEN'
+            status='OPEN',
+            offered_allocation__timetable_id=self.offered_allocation.timetable_id,
         ).exclude(
             requesting_teacher=self.requesting_teacher
         ).exclude(
@@ -659,44 +677,111 @@ class TradeRequest(models.Model):
         if self.status != 'OPEN':
             return None
         
-        potential_matches = self.find_potential_matches()
-        if potential_matches:
-            return self.create_match(potential_matches[0])
+        for candidate in self.find_potential_matches():
+            try:
+                return self.create_match(candidate)
+            except ValueError:
+                # A request may have been changed or cancelled after the list was built.
+                continue
         return None
     
     def create_match(self, other_request):
         """Create a match between this request and another request."""
-        if not self.can_match_with(other_request):
-            raise ValueError("Cannot match these trade requests")
-        
-        # Update both requests to matched status
-        self.status = 'MATCHED'
-        self.matched_with = other_request
-        self.save()
-        
-        other_request.status = 'MATCHED'
-        other_request.matched_with = self
-        other_request.save()
-        
-        # Create a trade match record for approval queue
-        trade_match = TradeMatch.objects.create(
-            request_1=self,
-            request_2=other_request,
-            status='PENDING_APPROVAL'
-        )
-        
-        return trade_match
+        from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope, validate_trade_terms
+
+        if not self.pk or not other_request.pk or self.pk == other_request.pk:
+            raise ValueError(_("Trade requests must be saved and different before matching."))
+        with transaction.atomic():
+            timetable_id = TradeRequest.objects.values_list(
+                'offered_allocation__timetable_id', flat=True
+            ).get(pk=self.pk)
+            lock_trade_scope(timetable_id)
+            requests = {
+                item.pk: item for item in TradeRequest.objects.select_for_update().filter(
+                    pk__in=(self.pk, other_request.pk)
+                ).order_by('pk')
+            }
+            first, second = requests[self.pk], requests[other_request.pk]
+            if not first.can_match_with(second):
+                raise ValueError(_("Cannot match these trade requests"))
+            allocations = {
+                item.pk: item for item in Allocation.objects.select_for_update().filter(
+                    pk__in=(first.offered_allocation_id, second.offered_allocation_id)
+                ).order_by('pk')
+            }
+            offered_1 = allocations[first.offered_allocation_id]
+            offered_2 = allocations[second.offered_allocation_id]
+            validate_trade_terms(first, offered_1, offered_2)
+            validate_trade_terms(second, offered_2, offered_1)
+
+            first.status = second.status = 'MATCHED'
+            first.matched_with = second
+            second.matched_with = first
+            first.save()
+            second.save()
+            match = TradeMatch.objects.create(request_1=first, request_2=second)
+            self.status, self.matched_with = first.status, second
+            other_request.status, other_request.matched_with = second.status, first
+            return match
+
+    def cancel(self, *, expired=False):
+        """Close an active request and invalidate its pending match, if any."""
+        from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope
+
+        with transaction.atomic():
+            lock_trade_scope(self.offered_allocation.timetable_id)
+            request = TradeRequest.objects.select_for_update().get(pk=self.pk)
+            if request.status not in ('OPEN', 'MATCHED', 'PENDING_APPROVAL'):
+                raise ValueError(_("Only active trade requests can be closed."))
+            matches = list(TradeMatch.objects.select_for_update().filter(
+                Q(request_1_id=request.pk) | Q(request_2_id=request.pk),
+                status='PENDING_APPROVAL',
+            ).order_by('pk'))
+            counterpart = None
+            if request.matched_with_id:
+                counterpart = TradeRequest.objects.select_for_update().get(pk=request.matched_with_id)
+            for match in matches:
+                match.status = 'REJECTED'
+                match.reviewed_at = timezone.now()
+                match.review_notes = 'A participating request expired.' if expired else 'Cancelled by a participating teacher.'
+                match.save(update_fields=('status', 'reviewed_at', 'review_notes'))
+            request.status = 'EXPIRED' if expired else 'CANCELLED'
+            request.matched_with = None
+            # Closing obsolete requests must not revalidate their allocation ownership.
+            # Persist only the locked status fields, never changed trade terms.
+            models.Model.save(request, update_fields=('status', 'matched_with'))
+            reopened = counterpart is not None and counterpart.status == 'MATCHED'
+            if reopened:
+                counterpart.status = 'OPEN'
+                counterpart.matched_with = None
+                models.Model.save(counterpart, update_fields=('status', 'matched_with'))
+            self.status = request.status
+            self.matched_with = None
+            return reopened
     
     def reject_by_teacher(self, teacher, reason=""):
         """Reject this trade request by a teacher (before admin approval)."""
-        if self.status != 'OPEN':
-            raise ValueError("Can only reject open trade requests")
-        
-        self.status = 'REJECTED'
-        self.teacher_rejected_by = teacher
-        self.teacher_rejection_reason = reason
-        self.approval_date = timezone.now()
-        self.save()
+        from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope
+
+        with transaction.atomic():
+            lock_trade_scope(self.offered_allocation.timetable_id)
+            request = TradeRequest.objects.select_for_update().get(pk=self.pk)
+            if request.status != 'OPEN':
+                raise ValueError(_("Can only reject open trade requests"))
+            if (not request.desired_allocation_id or
+                    not request.desired_allocation.teachers.filter(pk=teacher.pk).exists()):
+                raise ValueError(_("You cannot reject this trade request."))
+            request.status = 'REJECTED'
+            request.teacher_rejected_by = teacher
+            request.teacher_rejection_reason = reason
+            request.approval_date = timezone.now()
+            models.Model.save(request, update_fields=(
+                'status', 'teacher_rejected_by', 'teacher_rejection_reason', 'approval_date',
+            ))
+            self.status = request.status
 
 
 class TradeMatch(models.Model):
@@ -769,11 +854,43 @@ class TradeMatch(models.Model):
     def approve(self, reviewer, notes=""):
         """Approve this trade match and swap the allocations."""
         from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope, validate_trade_destinations, validate_trade_terms
         
         with transaction.atomic():
+            lock_trade_scope(self.request_1.offered_allocation.timetable_id)
+            match = TradeMatch.objects.select_for_update().get(pk=self.pk)
+            if match.status != 'PENDING_APPROVAL':
+                raise ValueError(_("This trade has already been reviewed."))
+            requests = {
+                request.pk: request for request in TradeRequest.objects.select_for_update().filter(
+                    pk__in=(match.request_1_id, match.request_2_id)
+                ).order_by('pk')
+            }
+            first = requests[match.request_1_id]
+            second = requests[match.request_2_id]
+            if (first.status != 'MATCHED' or second.status != 'MATCHED' or
+                    first.matched_with_id != second.pk or second.matched_with_id != first.pk):
+                raise ValueError(_("This trade is no longer matched and cannot be approved."))
+
             # Swap the timeslots and classrooms
-            alloc1 = self.request_1.offered_allocation
-            alloc2 = self.request_2.offered_allocation
+            locked_allocations = {
+                allocation.pk: allocation for allocation in Allocation.objects.select_for_update().filter(
+                    pk__in=(first.offered_allocation_id, second.offered_allocation_id)
+                ).order_by('pk')
+            }
+            alloc1 = locked_allocations[first.offered_allocation_id]
+            alloc2 = locked_allocations[second.offered_allocation_id]
+            if alloc1.pk == alloc2.pk or alloc1.timetable_id != alloc2.timetable_id:
+                raise ValueError(_("The allocations cannot be swapped."))
+            if (not alloc1.teachers.filter(pk=first.requesting_teacher_id).exists() or
+                    not alloc2.teachers.filter(pk=second.requesting_teacher_id).exists()):
+                raise ValueError(_("The teachers no longer teach their offered allocations."))
+            validate_trade_terms(first, alloc1, alloc2)
+            validate_trade_terms(second, alloc2, alloc1)
+            validate_trade_destinations([
+                (alloc1, alloc2.day, alloc2.start, alloc2.classroom),
+                (alloc2, alloc1.day, alloc1.start, alloc1.classroom),
+            ])
             
             # Store original timeslot info
             temp_day = alloc1.day
@@ -793,74 +910,90 @@ class TradeMatch(models.Model):
             alloc2.save()
             
             # Update the trade match status
-            self.status = 'APPROVED'
-            self.reviewed_by = reviewer
-            self.reviewed_at = timezone.now()
-            self.review_notes = notes
-            self.save()
+            match.status = 'APPROVED'
+            match.reviewed_by = reviewer
+            match.reviewed_at = timezone.now()
+            match.review_notes = notes
+            match.save()
             
             # Update the trade requests
-            self.request_1.status = 'APPROVED'
-            self.request_1.approved_by = reviewer
-            self.request_1.approval_date = self.reviewed_at
-            self.request_1.approval_notes = notes
-            self.request_1.save()
-            
-            self.request_2.status = 'APPROVED'
-            self.request_2.approved_by = reviewer
-            self.request_2.approval_date = self.reviewed_at
-            self.request_2.approval_notes = notes
-            self.request_2.save()
+            for trade_request in (first, second):
+                trade_request.status = 'APPROVED'
+                trade_request.approved_by = reviewer
+                trade_request.approval_date = match.reviewed_at
+                trade_request.approval_notes = notes
+                trade_request.save()
+            self.status = match.status
     
     def reject(self, reviewer, notes=""):
         """Reject this trade match."""
-        self.status = 'REJECTED'
-        self.reviewed_by = reviewer
-        self.reviewed_at = timezone.now()
-        self.review_notes = notes
-        self.save()
-        
-        # Mark the trade requests as rejected
-        self.request_1.status = 'REJECTED'
-        self.request_1.approved_by = reviewer
-        self.request_1.approval_date = self.reviewed_at
-        self.request_1.approval_notes = notes
-        self.request_1.matched_with = None
-        self.request_1.save()
-        
-        self.request_2.status = 'REJECTED'
-        self.request_2.approved_by = reviewer
-        self.request_2.approval_date = self.reviewed_at
-        self.request_2.approval_notes = notes
-        self.request_2.matched_with = None
-        self.request_2.save()
-    
+        from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope
+
+        with transaction.atomic():
+            lock_trade_scope(self.request_1.offered_allocation.timetable_id)
+            match = TradeMatch.objects.select_for_update().get(pk=self.pk)
+            if match.status != 'PENDING_APPROVAL':
+                raise ValueError(_("This trade has already been reviewed."))
+            requests = list(TradeRequest.objects.select_for_update().filter(
+                pk__in=(match.request_1_id, match.request_2_id)
+            ).order_by('pk'))
+            if (len(requests) != 2 or any(request.status != 'MATCHED' for request in requests) or
+                    requests[0].matched_with_id != requests[1].pk or
+                    requests[1].matched_with_id != requests[0].pk):
+                raise ValueError(_("This trade is no longer matched."))
+            match.status = 'REJECTED'
+            match.reviewed_by = reviewer
+            match.reviewed_at = timezone.now()
+            match.review_notes = notes
+            match.save()
+            for request in requests:
+                request.status = 'REJECTED'
+                request.approved_by = reviewer
+                request.approval_date = match.reviewed_at
+                request.approval_notes = notes
+                request.matched_with = None
+                models.Model.save(request, update_fields=(
+                    'status', 'approved_by', 'approval_date', 'approval_notes', 'matched_with',
+                ))
+            self.status = match.status
+
+
     def execute_trade(self, executor):
-        """Execute the approved trade by swapping the allocations."""
-        if self.status != 'APPROVED':
-            raise ValueError("Can only execute approved trades")
-        
-        # Swap the teachers on the allocations
-        allocation_1 = self.request_1.offered_allocation
-        allocation_2 = self.request_2.offered_allocation
-        
-        # Store the original teachers
-        teachers_1 = list(allocation_1.activityRealization.teachers.all())
-        teachers_2 = list(allocation_2.activityRealization.teachers.all())
-        
-        # Swap teachers between allocations
-        allocation_1.activityRealization.teachers.clear()
-        allocation_1.activityRealization.teachers.set(teachers_2)
-        
-        allocation_2.activityRealization.teachers.clear()
-        allocation_2.activityRealization.teachers.set(teachers_1)
-        
-        # Update match status
-        self.status = 'EXECUTED'
-        self.executed_at = timezone.now()
-        self.executed_by = executor
-        self.save()
-        
-        # Update request statuses without re-validating teacher ownership
-        TradeRequest.objects.filter(pk=self.request_1.pk).update(status='APPROVED')
-        TradeRequest.objects.filter(pk=self.request_2.pk).update(status='APPROVED')
+        """Mark an already approved time-slot swap as executed; teachers do not change."""
+        from django.db import transaction
+        from timetable.trade_validation import lock_trade_scope
+
+        with transaction.atomic():
+            lock_trade_scope(self.request_1.offered_allocation.timetable_id)
+            match = TradeMatch.objects.select_for_update().get(pk=self.pk)
+            if match.status != 'APPROVED':
+                raise ValueError(_("Can only execute approved trades"))
+            if match.request_1.status != 'APPROVED' or match.request_2.status != 'APPROVED':
+                raise ValueError(_("Both trade requests must be approved before execution."))
+            for request, received in (
+                (match.request_1, match.request_2),
+                (match.request_2, match.request_1),
+            ):
+                allocation = request.offered_allocation
+                if (allocation.day != received.original_offered_day or
+                        allocation.start != received.original_offered_start or
+                        allocation.classroom_id != received.original_offered_classroom_id):
+                    raise ValueError(_("The approved time-slot swap has not been applied."))
+
+            match.status = 'EXECUTED'
+            match.executed_at = timezone.now()
+            match.executed_by = executor
+            match.save()
+            self.status = match.status
+
+
+# SET_NULL alone loses the distinction between an unspecified and a deleted room.
+# Record invalidation before Django clears either room reference. Optional day/time
+# snapshots cannot act as markers: a room-only request legitimately has neither.
+@receiver(pre_delete, sender='timetable.Classroom')
+def invalidate_deleted_trade_destination(sender, instance, using, **kwargs):
+    TradeRequest.objects.using(using).filter(
+        Q(desired_classroom_id=instance.pk) | Q(original_desired_classroom_id=instance.pk),
+        status__in=('OPEN', 'MATCHED', 'PENDING_APPROVAL'),
+    ).update(destination_invalidated=True)

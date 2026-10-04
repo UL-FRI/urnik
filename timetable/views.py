@@ -13,6 +13,8 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template import RequestContext
 from django.utils import timezone
+from django.utils.translation import gettext
+from django.views.decorators.http import require_POST
 from django.views.generic.detail import DetailView
 from django.views.generic.edit import UpdateView
 from django.views.generic.list import ListView
@@ -35,6 +37,7 @@ from timetable.models import (
     Timetable,
 )
 from timetable.models.timetables import TradeRequest, TradeMatch
+from timetable.trade_validation import lock_trade_scope, validate_trade_destinations, validate_free_move_terms
 
 logger = logging.getLogger(__name__)
 
@@ -491,7 +494,7 @@ class ActivityUpdateView(UpdateView):
 def trade_request_list(request, timetable_slug=None):
     """List all trade requests with optional filtering."""
     if not request.user.is_staff:
-        messages.error(request, "You don't have permission to view all trade requests.")
+        messages.error(request, gettext("You don't have permission to view all trade requests."))
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
         return redirect('my_trade_requests')
@@ -577,14 +580,8 @@ def my_trade_requests(request, timetable_slug=None):
     try:
         teacher = request.user.teacher
     except AttributeError:
-        # Debug: Check if user exists but doesn't have teacher relationship
         return render(request, 'timetable/trade_requests/no_teacher.html', {
-            'debug_info': {
-                'user': request.user,
-                'user_id': request.user.id,
-                'is_authenticated': request.user.is_authenticated,
-                'has_teacher': hasattr(request.user, 'teacher'),
-            }
+            'timetable_slug': timetable_slug,
         })
     
     # Get timetable if slug provided
@@ -647,32 +644,34 @@ def my_trade_requests(request, timetable_slug=None):
         my_requests = my_requests.filter(offered_allocation__timetable=timetable)
         relevant_requests = relevant_requests.filter(offered_allocation__timetable=timetable)
         directed_at_me = directed_at_me.filter(offered_allocation__timetable=timetable)
-    
-    # For each relevant flexible request, add a list of all overlapping allocations for this teacher
-    from datetime import datetime, timedelta, date
+
+    own_allocations = list(Allocation.objects.filter(
+        activityRealization__teachers=teacher
+    ).select_related('activityRealization__activity', 'classroom').distinct())
     relevant_requests = list(relevant_requests)
-    for req in relevant_requests:
-        req.overlapping_allocations = []
-        if req.desired_allocation is None:
-            # Only show overlaps if flexible request has criteria
-            from timetable.models import Allocation
-            teacher_allocs = Allocation.objects.filter(activityRealization__teachers=teacher)
-            if req.desired_day and req.desired_start_time and req.desired_duration:
-                # Calculate request's time range as datetime objects
-                from datetime import datetime, timedelta
-                req_start_dt = datetime.combine(datetime.today(), datetime.strptime(req.desired_start_time, "%H:%M").time())
-                req_end_dt = req_start_dt + timedelta(hours=req.desired_duration)
-                for alloc in teacher_allocs:
-                    alloc_start_dt = datetime.combine(datetime.today(), datetime.strptime(alloc.start, "%H:%M").time())
-                    # Use Allocation's end property for correct end time
-                    if hasattr(alloc, 'end'):
-                        alloc_end_str = alloc.end
-                        alloc_end_dt = datetime.combine(datetime.today(), datetime.strptime(alloc_end_str, "%H:%M").time())
-                    else:
-                        alloc_end_dt = alloc_start_dt + timedelta(hours=alloc.duration)
-                    if alloc.day == req.desired_day and (req_start_dt < alloc_end_dt and req_end_dt > alloc_start_dt):
-                        req.overlapping_allocations.append(alloc)
-            # If no criteria, do not show any overlaps
+    directed_at_me = list(directed_at_me)
+    for trade_request in relevant_requests + directed_at_me:
+        if trade_request.desired_allocation:
+            trade_request.can_respond = any(
+                allocation.pk == trade_request.desired_allocation_id and
+                allocation.timetable_id == trade_request.offered_allocation.timetable_id
+                for allocation in own_allocations
+            )
+            trade_request.matching_allocations = []
+        else:
+            trade_request.matching_allocations = [
+                allocation for allocation in own_allocations
+                if allocation.pk != trade_request.offered_allocation_id
+                and allocation.timetable_id == trade_request.offered_allocation.timetable_id
+                and trade_request._matches_criteria(trade_request, allocation)
+            ]
+            trade_request.can_respond = bool(trade_request.matching_allocations)
+        trade_request.can_reject = bool(trade_request.desired_allocation and trade_request.can_respond)
+        if trade_request.destination_invalidated:
+            trade_request.can_respond = False
+            trade_request.matching_allocations = []
+    relevant_requests = [trade_request for trade_request in relevant_requests if trade_request.can_respond]
+
     return render(request, 'timetable/trade_requests/my_requests.html', {
         'my_requests': my_requests,
         'relevant_requests': relevant_requests,
@@ -689,7 +688,7 @@ def create_trade_request(request, timetable_slug=None):
     try:
         teacher = request.user.teacher
     except AttributeError:
-        messages.error(request, "You need to be registered as a teacher to create trade requests.")
+        messages.error(request, gettext("You need to be registered as a teacher to create trade requests."))
         return render(request, 'timetable/trade_requests/no_teacher.html', {
             'timetable_slug': timetable_slug,
         })
@@ -698,6 +697,12 @@ def create_trade_request(request, timetable_slug=None):
     timetable = None
     if timetable_slug:
         timetable = get_object_or_404(Timetable, slug=timetable_slug)
+
+    if timetable and not timetable.trading_enabled:
+        return render(request, 'timetable/trade_requests/trading_disabled.html', {
+            'timetable': timetable,
+            'timetable_slug': timetable_slug,
+        }, status=403 if request.method == 'POST' else 200)
     
     # Check for pre-selected values from URL parameters
     offered_allocation_id = request.GET.get('offered_allocation')
@@ -713,9 +718,11 @@ def create_trade_request(request, timetable_slug=None):
                 activityRealization__teachers=teacher
             )
             initial_data['offered_allocation'] = offered_allocation
-            messages.info(request, f'Pre-selected time slot to trade: {offered_allocation.get_day_display()} {offered_allocation.start}')
+            messages.info(request, gettext('Pre-selected time slot to trade: %(day)s %(start)s') % {
+                'day': offered_allocation.get_day_display(), 'start': offered_allocation.start,
+            })
         except (Allocation.DoesNotExist, ValueError):
-            messages.warning(request, 'The selected time slot is not valid or you do not teach it.')
+            messages.warning(request, gettext('The selected time slot is not valid or you do not teach it.'))
     
     if desired_day:
         initial_data['desired_day'] = desired_day
@@ -724,38 +731,15 @@ def create_trade_request(request, timetable_slug=None):
         initial_data['desired_start_time'] = desired_start_time
         
     if desired_day or desired_start_time:
-        day_str = dict(WEEKDAYS).get(desired_day, desired_day) if desired_day else "any day"
-        time_str = desired_start_time if desired_start_time else "any time"
-        messages.info(request, f'Target time slot preference: {day_str} at {time_str}')
+        day_str = dict(WEEKDAYS).get(desired_day, desired_day) if desired_day else gettext('any day')
+        time_str = desired_start_time if desired_start_time else gettext('any time')
+        messages.info(request, gettext('Target time slot preference: %(day)s at %(start)s') % {
+            'day': day_str, 'start': time_str,
+        })
     
     if request.method == 'POST':
         form = TradeRequestForm(request.POST, teacher=teacher, timetable=timetable, initial=initial_data)
         if form.is_valid():
-            # Additional check for duplicate active requests (belt and suspenders approach)
-            offered_alloc = form.cleaned_data.get('offered_allocation')
-            if offered_alloc:
-                # Only OPEN and PENDING_APPROVAL are considered blocking statuses
-                active_statuses = ['OPEN', 'PENDING_APPROVAL']
-                existing_requests = TradeRequest.objects.filter(
-                    requesting_teacher=teacher,
-                    offered_allocation=offered_alloc,
-                    status__in=active_statuses
-                )
-                
-                if existing_requests.exists():
-                    existing = existing_requests.first()
-                    messages.error(
-                        request, 
-                        f'You already have an active trade request ({existing.get_status_display()}) '
-                        f'for this time slot. Please cancel or complete it before creating a new one.'
-                    )
-                    return render(request, 'timetable/trade_requests/create.html', {
-                        'form': form,
-                        'timetable_slug': timetable_slug,
-                        'teacher_allocations_json': teacher_allocs_json,
-                        'other_allocations_json': other_allocs_json,
-                    })
-            
             trade_request = form.save(commit=False)
             trade_request.requesting_teacher = teacher
             
@@ -767,14 +751,13 @@ def create_trade_request(request, timetable_slug=None):
                 trade_request.save()
                 messages.success(
                     request, 
-                    f'✅ Trade request created and sent for admin approval! Good news: {slot_desc} appears to be free - '
-                    f'your class can be moved there without requiring a swap. Waiting for administrator approval.'
+                    gettext('Trade request created and sent for approval: %(slot)s. The slot appears free; existing allocations are unchanged until approval.') % {'slot': slot_desc}
                 )
             else:
                 # Keep as OPEN status - needs matching with another teacher
                 trade_request.save()
                 # Automatic matching disabled for performance - use admin actions instead
-                messages.success(request, 'Trade request created successfully! Use the admin interface to find and approve matches.')
+                messages.success(request, gettext('Trade request created successfully.'))
             
             if timetable_slug:
                 return redirect('my_trade_requests', timetable_slug=timetable_slug)
@@ -785,7 +768,6 @@ def create_trade_request(request, timetable_slug=None):
     
     # Prepare allocations data for visual selector
     from timetable.models import Allocation
-    import json
     
     # Get teacher's allocations
     teacher_allocations = Allocation.objects.filter(
@@ -817,10 +799,19 @@ def create_trade_request(request, timetable_slug=None):
             preferred_classroom_ids = preferred_rooms_cache[cache_key]
         else:
             preferred_rooms = alloc.activityRealization.preferred_rooms(
-                timetable=alloc.timetable
+                timetable=alloc.timetable if alloc.timetable.classroomset_id else None
             )
+            min_capacity = max(alloc.activityRealization.size - 15, 0)
+            preferred_rooms = preferred_rooms.filter(
+                capacity__gte=min_capacity,
+                minimum_realization_size__lte=alloc.activityRealization.size,
+            ).prefetch_related('supported_activity_types')
             preferred_classroom_ids = list(
-                preferred_rooms.values_list('id', flat=True)
+                room.pk for room in preferred_rooms
+                if (not room.supported_activity_types.exists() or
+                    room.supported_activity_types.filter(
+                        activity_type=alloc.activityRealization.activity.type
+                    ).exists())
             )
             preferred_rooms_cache[cache_key] = preferred_classroom_ids
 
@@ -829,7 +820,9 @@ def create_trade_request(request, timetable_slug=None):
 
         # Get teacher names with full first and last name
         teacher_names = []
+        teacher_ids = []
         for t in alloc.activityRealization.teachers.all():
+            teacher_ids.append(t.pk)
             if t.user:
                 full_name = f"{t.user.last_name}, {t.user.first_name}"
                 teacher_names.append(full_name)
@@ -843,15 +836,18 @@ def create_trade_request(request, timetable_slug=None):
             'duration': alloc.duration,
             'activity': alloc.activityRealization.activity.name,
             'classroom': str(alloc.classroom),
+            'classroom_id': alloc.classroom_id,
             'teachers': ' | '.join(teacher_names),  # Use | as separator instead of comma
+            'teacher_ids': teacher_ids,
             'timetable_id': alloc.timetable_id,
             'timetable_slug': alloc.timetable.slug,
             'preferred_classroom_ids': preferred_classroom_ids,
             'min_capacity': min_capacity,
+            'activity_type': alloc.activityRealization.activity.type,
         }
     
-    teacher_allocs_json = json.dumps([allocation_to_dict(a) for a in teacher_allocations])
-    other_allocs_json = json.dumps([allocation_to_dict(a) for a in other_allocations])
+    teacher_allocs_data = [allocation_to_dict(a) for a in teacher_allocations]
+    other_allocs_data = [allocation_to_dict(a) for a in other_allocations]
     
     # Get unique teachers from other allocations with their allocation counts
     teachers_dict = {}
@@ -862,26 +858,25 @@ def create_trade_request(request, timetable_slug=None):
             else:
                 full_name = str(t)
             
-            if full_name not in teachers_dict:
-                teachers_dict[full_name] = 0
-            teachers_dict[full_name] += 1
+            if t.pk not in teachers_dict:
+                teachers_dict[t.pk] = {'id': t.pk, 'name': full_name, 'count': 0}
+            teachers_dict[t.pk]['count'] += 1
     
     # Sort teachers alphabetically
-    teachers_list = [{'name': name, 'count': count} for name, count in sorted(teachers_dict.items())]
-    teachers_json = json.dumps(teachers_list)
+    teachers_list = sorted(teachers_dict.values(), key=lambda item: (item['name'], item['id']))
 
     # Build free (empty) slots for the teacher's timetables
-    from timetable.models.constants import WEEKDAYS, WORKHOURS
-
     def build_free_slots_for_timetable(target_timetable, durations):
         workhour_values = [hour[0] for hour in WORKHOURS]
+        related_ids = set(target_timetable.respects.values_list('pk', flat=True))
+        related_ids.update(target_timetable.respected_by.values_list('pk', flat=True))
         allocations = Allocation.objects.filter(
-            timetable=target_timetable
+            timetable_id__in=[target_timetable.pk, *related_ids]
         ).select_related('classroom')
 
         occupied = {}
         for alloc in allocations:
-            if not alloc.classroom_id:
+            if not alloc.classroom_id or alloc.classroom.allow_overlaps or alloc.classroom.is_virtual:
                 continue
             key = (alloc.classroom_id, alloc.day)
             if key not in occupied:
@@ -890,13 +885,20 @@ def create_trade_request(request, timetable_slug=None):
 
         free_slots = []
         from timetable.models import Classroom
-        classroom_ids = set(allocations.values_list('classroom_id', flat=True).distinct())
+        classroom_ids = set(Allocation.objects.filter(
+            timetable=target_timetable
+        ).values_list('classroom_id', flat=True).distinct())
         classroom_ids.discard(None)
         if hasattr(target_timetable, 'classroomset') and target_timetable.classroomset_id:
             classroom_ids.update(target_timetable.classroomset.classrooms.values_list('id', flat=True))
-        classrooms = Classroom.objects.filter(id__in=classroom_ids).order_by('name')
+        classrooms = Classroom.objects.filter(id__in=classroom_ids).prefetch_related(
+            'activity_start_times'
+        ).order_by('name')
 
         for classroom in classrooms:
+            allowed_starts_by_type = {}
+            for constraint in classroom.activity_start_times.all():
+                allowed_starts_by_type.setdefault(constraint.activity_type, []).append(constraint.start)
             for day_code, _day_label in WEEKDAYS:
                 occupied_hours = occupied.get((classroom.id, day_code), set())
                 for duration in durations:
@@ -915,6 +917,7 @@ def create_trade_request(request, timetable_slug=None):
                                 'classroom_id': classroom.id,
                                 'classroom': str(classroom),
                                 'classroom_capacity': classroom.capacity,
+                                'allowed_starts_by_type': allowed_starts_by_type,
                                 'timetable_id': target_timetable.id,
                                 'timetable_slug': target_timetable.slug,
                                 'timetable_name': target_timetable.name,
@@ -960,16 +963,15 @@ def create_trade_request(request, timetable_slug=None):
             slot['timetable_id'],
         )
         slot['is_requested'] = slot_key in requested_slot_keys
-    free_slots_json = json.dumps(free_slots)
     
     return render(request, 'timetable/trade_requests/create.html', {
         'form': form,
         'teacher': teacher,
         'timetable_slug': timetable_slug,
-        'teacher_allocations_json': teacher_allocs_json,
-        'other_allocations_json': other_allocs_json,
-        'teachers_json': teachers_json,
-        'free_slots_json': free_slots_json,
+        'teacher_allocations_data': teacher_allocs_data,
+        'other_allocations_data': other_allocs_data,
+        'teachers_data': teachers_list,
+        'free_slots_data': free_slots,
     })
 
 
@@ -983,9 +985,20 @@ def trade_request_allocation_stats(request, timetable_slug=None):
     except (ValueError, TypeError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+    if not isinstance(payload, dict):
+        return JsonResponse({'error': 'Invalid payload'}, status=400)
+
     allocation_ids = payload.get('allocation_ids', [])
-    if not isinstance(allocation_ids, list):
+    if not isinstance(allocation_ids, list) or len(allocation_ids) > 250:
         return JsonResponse({'error': 'Invalid allocation_ids'}, status=400)
+
+    timetable = get_object_or_404(Timetable, slug=timetable_slug) if timetable_slug else None
+    if not request.user.is_staff:
+        teacher = getattr(request.user, 'teacher', None)
+        if not teacher or not Allocation.objects.filter(
+            timetable=timetable, activityRealization__teachers=teacher
+        ).exists():
+            return JsonResponse({'error': 'Not authorized for this timetable'}, status=403)
 
     ids = []
     for allocation_id in allocation_ids:
@@ -1001,6 +1014,8 @@ def trade_request_allocation_stats(request, timetable_slug=None):
         'activityRealization',
         'timetable'
     )
+    if timetable:
+        allocations = allocations.filter(timetable=timetable)
 
     from friprosveta import models as friprosveta_models
 
@@ -1051,6 +1066,9 @@ def trade_request_free_slot_stats(request, timetable_slug=None):
     except (ValueError, TypeError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
+    if not isinstance(payload, dict):
+        return JsonResponse({'error': 'Invalid payload'}, status=400)
+
     offered_allocation_id = payload.get('offered_allocation_id')
     slot = payload.get('slot')
     if not offered_allocation_id or not isinstance(slot, dict):
@@ -1083,9 +1101,13 @@ def trade_request_free_slot_stats(request, timetable_slug=None):
     if timetable_slug and offered_allocation.timetable.slug != timetable_slug:
         return JsonResponse({'error': 'Allocation not in timetable'}, status=400)
 
+    teacher = getattr(request.user, 'teacher', None)
+    if not teacher or not offered_allocation.teachers.filter(pk=teacher.pk).exists():
+        return JsonResponse({'error': 'You do not teach this allocation'}, status=403)
+
     from timetable.models.constants import WORKHOURS
     workhour_values = [hour[0] for hour in WORKHOURS]
-    if start not in workhour_values:
+    if day not in dict(WEEKDAYS) or start not in workhour_values or duration != offered_allocation.duration:
         return JsonResponse({'error': 'Invalid slot start'}, status=400)
 
     start_index = workhour_values.index(start)
@@ -1146,23 +1168,40 @@ def trade_request_detail(request, pk, timetable_slug=None):
             'matched_with',
             'approved_by__user'
         ),
-        pk=pk
+        pk=pk,
+        **({'offered_allocation__timetable__slug': timetable_slug} if timetable_slug else {})
     )
     
     # Check if user can view this request
-    can_view = (
-        request.user.is_staff or 
-        (hasattr(request.user, 'teacher') and request.user.teacher == trade_request.requesting_teacher)
+    teacher = getattr(request.user, 'teacher', None)
+    can_view = request.user.is_staff or (
+        teacher is not None and (
+            teacher == trade_request.requesting_teacher or
+            (trade_request.matched_with_id and
+             teacher == trade_request.matched_with.requesting_teacher) or
+            (trade_request.status == 'OPEN' and
+             trade_request.offered_allocation.teachers.filter(pk=teacher.pk).exists()) or
+            (trade_request.status == 'OPEN' and trade_request.desired_allocation_id and
+             trade_request.desired_allocation.teachers.filter(pk=teacher.pk).exists()) or
+            (trade_request.status == 'OPEN' and not trade_request.desired_allocation_id and
+             any(allocation.pk != trade_request.offered_allocation_id and
+                 trade_request._matches_criteria(trade_request, allocation)
+                 for allocation in Allocation.objects.filter(
+                     timetable_id=trade_request.offered_allocation.timetable_id,
+                     activityRealization__teachers=teacher,
+                 )))
+        )
     )
     
     if not can_view:
-        messages.error(request, "You don't have permission to view this trade request.")
+        messages.error(request, gettext("You don't have permission to view this trade request."))
         timetable_slug = trade_request.offered_allocation.timetable.slug
-        return redirect('trade_request_list', timetable_slug=timetable_slug)
+        return redirect('my_trade_requests', timetable_slug=timetable_slug)
     
     # Find potential matches if the request is open
     potential_matches = []
-    if trade_request.status == 'OPEN':
+    if trade_request.status == 'OPEN' and (
+            request.user.is_staff or teacher == trade_request.requesting_teacher):
         potential_matches = trade_request.find_potential_matches()
     
     return render(request, 'timetable/trade_requests/detail.html', {
@@ -1173,56 +1212,51 @@ def trade_request_detail(request, pk, timetable_slug=None):
 
 
 @login_required
+@require_POST
+@transaction.atomic
 def cancel_trade_request(request, pk, timetable_slug=None):
     """Cancel a trade request."""
-    
-    trade_request = get_object_or_404(TradeRequest, pk=pk)
+
+    if timetable_slug:
+        timetable = get_object_or_404(Timetable, slug=timetable_slug)
+        lock_trade_scope(timetable.pk)
+    trade_request = get_object_or_404(
+        TradeRequest, pk=pk,
+        **({'offered_allocation__timetable__slug': timetable_slug} if timetable_slug else {})
+    )
     
     # Check if user can cancel this request
     if not (hasattr(request.user, 'teacher') and request.user.teacher == trade_request.requesting_teacher):
-        messages.error(request, "You can only cancel your own trade requests.")
-        fallback_slug = trade_request.offered_allocation.timetable.slug
-        return redirect('trade_request_list', timetable_slug=timetable_slug or fallback_slug)
+        messages.error(request, gettext("You can only cancel your own trade requests."))
+        return redirect('my_trade_requests', timetable_slug=trade_request.offered_allocation.timetable.slug)
+
+    timetable = trade_request.offered_allocation.timetable
+    if not timetable.trading_enabled:
+        messages.error(request, gettext("Trading is disabled for this timetable."))
+        return redirect('my_trade_requests', timetable_slug=timetable.slug)
     
-    if trade_request.status not in ['OPEN', 'MATCHED', 'PENDING_APPROVAL']:
-        messages.error(request, "You can only cancel open, matched, or pending approval trade requests.")
-        if timetable_slug:
-            return redirect('my_trade_requests', timetable_slug=timetable_slug)
-        else:
-            return redirect('my_trade_requests')
-    
-    # Cancel the trade request directly without confirmation page
-    trade_request.status = 'CANCELLED'
-    trade_request.save()
-    
-    # If it was matched, also reset the matched request
-    if trade_request.matched_with:
-        matched_request = trade_request.matched_with
-        matched_request.status = 'OPEN'
-        matched_request.matched_with = None
-        matched_request.save()
-        messages.success(request, 'Trade request cancelled successfully. The matched request has been reopened.')
+    try:
+        reopened = trade_request.cancel()
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect('my_trade_requests', timetable_slug=timetable.slug)
+    if reopened:
+        messages.success(request, gettext('Trade request cancelled successfully. The matched request has been reopened.'))
     else:
-        messages.success(request, 'Trade request cancelled successfully.')
-    
-    # Redirect back to the referring page or default to my_trade_requests
-    referer = request.META.get('HTTP_REFERER')
-    if referer:
-        return redirect(referer)
-    elif timetable_slug:
-        return redirect('my_trade_requests', timetable_slug=timetable_slug)
-    else:
-        return redirect('my_trade_requests')
+        messages.success(request, gettext('Trade request cancelled successfully.'))
+
+    return redirect('my_trade_requests', timetable_slug=timetable.slug)
 
 
 @login_required
+@require_POST
 @transaction.atomic
 def respond_to_trade_request(request, pk, timetable_slug=None):
     """Create a counter trade request to respond to an existing request."""
     try:
         teacher = request.user.teacher
     except AttributeError:
-        messages.error(request, "You need to be registered as a teacher to respond to trade requests.")
+        messages.error(request, gettext("You need to be registered as a teacher to respond to trade requests."))
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
         # Get timetable from URL or default
@@ -1230,40 +1264,60 @@ def respond_to_trade_request(request, pk, timetable_slug=None):
         fallback_slug = default_tt.slug if default_tt else 'default'
         return redirect('trade_request_list', timetable_slug=fallback_slug)
     
-    original_request = get_object_or_404(TradeRequest, pk=pk)
+    if timetable_slug:
+        timetable = get_object_or_404(Timetable, slug=timetable_slug)
+        lock_trade_scope(timetable.pk)
+    original_request = get_object_or_404(
+        TradeRequest.objects.select_for_update(), pk=pk,
+        **({'offered_allocation__timetable__slug': timetable_slug} if timetable_slug else {})
+    )
+    timetable = original_request.offered_allocation.timetable
+    if not timetable.trading_enabled or original_request.status != 'OPEN' or original_request.requesting_teacher_id == teacher.pk:
+        messages.error(request, gettext("This trade request can no longer be accepted."))
+        return redirect('my_trade_requests', timetable_slug=timetable.slug)
     
     # Check if the teacher can fulfill this request
     can_fulfill = False
-    if original_request.desired_allocation:
-        # Check if teacher teaches the desired allocation
-        can_fulfill = teacher in original_request.desired_allocation.activityRealization.teachers.all()
+    if original_request.desired_allocation_id:
+        offered = original_request.desired_allocation
+        can_fulfill = offered.teachers.filter(pk=teacher.pk).exists() and offered.timetable_id == timetable.pk
     else:
-        # Flexible request - teacher can respond with any of their allocations
-        can_fulfill = True
+        try:
+            offered_id = int(request.POST.get('offered_allocation', ''))
+        except (TypeError, ValueError):
+            offered_id = None
+        offered = Allocation.objects.filter(
+            pk=offered_id,
+            activityRealization__teachers=teacher,
+            timetable=timetable,
+        ).first()
+        can_fulfill = bool(
+            offered and offered.pk != original_request.offered_allocation_id and
+            original_request._matches_criteria(original_request, offered)
+        )
     
     if not can_fulfill:
-        messages.error(request, "You cannot respond to this request as you don't teach the desired time slot.")
-        return redirect('trade_request_detail', timetable_slug=timetable_slug, pk=pk)
+        messages.error(request, gettext("You cannot respond to this request as you don't teach the desired time slot."))
+        return redirect('my_trade_requests', timetable_slug=timetable.slug)
     
     # Create a counter request
     counter_request = TradeRequest(
         requesting_teacher=teacher,
-        offered_allocation=original_request.desired_allocation,  # What they want becomes what I offer
+        offered_allocation=offered,  # What they want becomes what I offer
         desired_allocation=original_request.offered_allocation,  # What they offer becomes what I want
         reason=f"Response to trade request #{original_request.pk}"
     )
-    counter_request.save()
-    
-    # Create a match between the two requests
     try:
+        counter_request.save()
         original_request.create_match(counter_request)
         messages.success(
             request, 
-            f"Your response has been submitted! A trade match has been created and is now pending approval."
+            gettext("Your response has been submitted! A trade match has been created and is now pending approval.")
         )
     except ValueError as e:
-        counter_request.delete()
-        messages.error(request, f"Could not create trade match: {str(e)}")
+        if counter_request.pk:
+            counter_request.delete()
+        messages.error(request, gettext("Could not create trade match: %(error)s") % {'error': str(e)})
     
     if timetable_slug:
         return redirect('my_trade_requests', timetable_slug=timetable_slug)
@@ -1277,14 +1331,24 @@ def reject_trade_request(request, pk, timetable_slug=None):
     try:
         teacher = request.user.teacher
     except AttributeError:
-        messages.error(request, "You need to be registered as a teacher to reject trade requests.")
+        messages.error(request, gettext("You need to be registered as a teacher to reject trade requests."))
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
         default_tt = Timetable.objects.first()
         fallback_slug = default_tt.slug if default_tt else 'default'
         return redirect('trade_request_list', timetable_slug=fallback_slug)
     
-    trade_request = get_object_or_404(TradeRequest, pk=pk)
+    if request.method == 'POST' and timetable_slug:
+        timetable = get_object_or_404(Timetable, slug=timetable_slug)
+        lock_trade_scope(timetable.pk)
+    trade_request = get_object_or_404(
+        TradeRequest.objects.select_for_update() if request.method == 'POST' else TradeRequest.objects,
+        pk=pk,
+        **({'offered_allocation__timetable__slug': timetable_slug} if timetable_slug else {})
+    )
+    if not trade_request.offered_allocation.timetable.trading_enabled:
+        messages.error(request, gettext("Trading is disabled for this timetable."))
+        return redirect('my_trade_requests', timetable_slug=trade_request.offered_allocation.timetable.slug)
     
     # Check if the teacher can reject this request
     # Teachers can reject requests that are offered to them (desired_allocation is theirs)
@@ -1293,13 +1357,13 @@ def reject_trade_request(request, pk, timetable_slug=None):
         can_reject = teacher in trade_request.desired_allocation.activityRealization.teachers.all()
     
     if not can_reject:
-        messages.error(request, "You cannot reject this trade request.")
+        messages.error(request, gettext("You cannot reject this trade request."))
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
         return redirect('my_trade_requests', trade_request.offered_allocation.timetable.slug)
     
     if trade_request.status != 'OPEN':
-        messages.error(request, "This trade request can no longer be rejected.")
+        messages.error(request, gettext("This trade request can no longer be rejected."))
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
         return redirect('my_trade_requests', trade_request.offered_allocation.timetable.slug)
@@ -1308,9 +1372,9 @@ def reject_trade_request(request, pk, timetable_slug=None):
         reason = request.POST.get('reason', '')
         try:
             trade_request.reject_by_teacher(teacher, reason)
-            messages.success(request, "You have rejected this trade request.")
+            messages.success(request, gettext("You have rejected this trade request."))
         except ValueError as e:
-            messages.error(request, f"Could not reject trade request: {str(e)}")
+            messages.error(request, gettext("Could not reject trade request: %(error)s") % {'error': str(e)})
         
         if timetable_slug:
             return redirect('my_trade_requests', timetable_slug=timetable_slug)
@@ -1332,7 +1396,7 @@ def reject_trade_request(request, pk, timetable_slug=None):
 def trade_match_queue(request, timetable_slug=None):
     """View the trade match approval queue (for staff)."""
     if not request.user.is_staff:
-        messages.error(request, "You don't have permission to access the approval queue.")
+        messages.error(request, gettext("You don't have permission to access the approval queue."))
         # Get a default timetable if none provided
         if not timetable_slug:
             default_tt = Timetable.objects.first()
@@ -1349,6 +1413,8 @@ def trade_match_queue(request, timetable_slug=None):
     
     # Handle POST requests (approve/reject)
     if request.method == 'POST':
+        if timetable:
+            lock_trade_scope(timetable.pk)
         match_id = request.POST.get('match_id')
         request_id = request.POST.get('request_id')
         action = request.POST.get('action')
@@ -1357,13 +1423,19 @@ def trade_match_queue(request, timetable_slug=None):
         # Handle individual trade request (free slot move)
         if request_id and action:
             try:
-                trade_request = TradeRequest.objects.get(pk=request_id)
+                trade_request = TradeRequest.objects.select_for_update().get(
+                    pk=request_id,
+                    **({'offered_allocation__timetable': timetable} if timetable else {}),
+                )
+                if trade_request.status != 'PENDING_APPROVAL' or trade_request.matched_with_id:
+                    raise ValueError(gettext("This move is no longer pending approval."))
                 reviewer = request.user.teacher if hasattr(request.user, 'teacher') else None
                 
                 if action == 'approve':
                     with transaction.atomic():
                         # Execute the move - change the allocation's day/time
-                        allocation = trade_request.offered_allocation
+                        allocation = Allocation.objects.select_for_update().get(pk=trade_request.offered_allocation_id)
+                        validate_free_move_terms(trade_request, allocation)
                         original_classroom = allocation.classroom
                         new_day = allocation.day
                         new_start = allocation.start
@@ -1384,41 +1456,7 @@ def trade_match_queue(request, timetable_slug=None):
                             # Use desired classroom if specified
                             if trade_request.desired_classroom:
                                 new_classroom = trade_request.desired_classroom
-                            else:
-                                conflicting_in_original = Allocation.objects.filter(
-                                    timetable=allocation.timetable,
-                                    classroom=original_classroom,
-                                    day=new_day,
-                                    start=new_start
-                                ).exclude(id=allocation.id).exists()
-
-                                if conflicting_in_original:
-                                    messages.error(
-                                        request,
-                                        f"❌ Cannot approve: {original_classroom} is occupied at {dict(WEEKDAYS).get(new_day)} {new_start}. "
-                                        f"Please pick a different time or classroom."
-                                    )
-                                    raise Exception("Original classroom occupied")
-                        
-                        # Check one more time for any conflicts (teacher, classroom, etc.)
-                        conflicts = Allocation.objects.filter(
-                            timetable=allocation.timetable,
-                            day=new_day,
-                            start=new_start
-                        ).filter(
-                            models.Q(classroom=new_classroom) |
-                            models.Q(activityRealization__teachers__in=allocation.activityRealization.teachers.all())
-                        ).exclude(id=allocation.id)
-                        
-                        if conflicts.exists():
-                            conflict = conflicts.first()
-                            conflict_reason = "classroom" if conflict.classroom == new_classroom else "teacher"
-                            messages.error(
-                                request,
-                                f"❌ Cannot approve: {conflict_reason.capitalize()} conflict detected at {dict(WEEKDAYS).get(new_day)} {new_start}. "
-                                f"Please resolve conflicts before approving."
-                            )
-                            raise Exception(f"{conflict_reason.capitalize()} conflict")
+                        validate_trade_destinations([(allocation, new_day, new_start, new_classroom)])
                         
                         # All checks passed - execute the move
                         allocation.day = new_day
@@ -1431,31 +1469,35 @@ def trade_match_queue(request, timetable_slug=None):
                         trade_request.approved_by = reviewer
                         trade_request.approval_date = timezone.now()
                         
-                        classroom_note = f" (classroom changed to {new_classroom})" if new_classroom != original_classroom else ""
-                        trade_request.approval_notes = f"Approved and executed via web interface - free slot move{classroom_note}"
+                        classroom_note = gettext(' (classroom changed to %(room)s)') % {'room': new_classroom} if new_classroom != original_classroom else ''
+                        trade_request.approval_notes = gettext('Approved and executed via web interface - free slot move%(room_note)s') % {'room_note': classroom_note}
                         trade_request.save()
                     
-                    classroom_msg = f" in {new_classroom}" if new_classroom != original_classroom else ""
+                    classroom_msg = gettext(' in %(room)s') % {'room': new_classroom} if new_classroom != original_classroom else ''
                     messages.success(
                         request, 
-                        f"✅ Move approved and executed! {trade_request.requesting_teacher}'s class has been moved to "
-                        f"{dict(WEEKDAYS).get(new_day)} at {new_start}{classroom_msg}."
+                        gettext('Move approved and executed! %(teacher)s: %(day)s at %(start)s%(room_note)s.') % {
+                            'teacher': trade_request.requesting_teacher, 'day': dict(WEEKDAYS).get(new_day),
+                            'start': new_start, 'room_note': classroom_msg,
+                        }
                     )
                 elif action == 'reject':
                     trade_request.status = 'REJECTED'
                     trade_request.approved_by = reviewer
                     trade_request.approval_date = timezone.now()
-                    trade_request.approval_notes = f"Rejected: {rejection_reason}" if rejection_reason else "Rejected by administrator"
-                    trade_request.save()
+                    trade_request.approval_notes = gettext('Rejected: %(reason)s') % {'reason': rejection_reason} if rejection_reason else gettext('Rejected by administrator')
+                    models.Model.save(trade_request, update_fields=(
+                        'status', 'approved_by', 'approval_date', 'approval_notes',
+                    ))
                     
                     messages.warning(
                         request, 
-                        f"Move request rejected. {trade_request.requesting_teacher} will be notified."
+                        gettext('Move request rejected. %(teacher)s will be notified.') % {'teacher': trade_request.requesting_teacher}
                     )
             except TradeRequest.DoesNotExist:
-                messages.error(request, "Trade request not found.")
+                messages.error(request, gettext("Trade request not found."))
             except Exception as e:
-                messages.error(request, f"Error processing request: {str(e)}")
+                messages.error(request, gettext("Error processing request: %(error)s") % {'error': str(e)})
             
             # Get timetable_slug from request if not provided
             if not timetable_slug and request_id:
@@ -1468,29 +1510,36 @@ def trade_match_queue(request, timetable_slug=None):
         # Handle trade match (swap)
         elif match_id and action:
             try:
-                trade_match = TradeMatch.objects.get(pk=match_id)
+                trade_match = TradeMatch.objects.get(
+                    pk=match_id,
+                    **({'request_1__offered_allocation__timetable': timetable} if timetable else {}),
+                )
                 reviewer = request.user.teacher if hasattr(request.user, 'teacher') else None
                 
                 if action == 'approve':
-                    trade_match.approve(reviewer, notes="Approved via web interface")
+                    trade_match.approve(reviewer, notes=gettext('Approved via web interface'))
                     messages.success(
                         request, 
-                        f"Trade approved! {trade_match.request_1.requesting_teacher} and "
-                        f"{trade_match.request_2.requesting_teacher} have been notified."
+                        gettext('Trade approved! %(first)s and %(second)s have been notified.') % {
+                            'first': trade_match.request_1.requesting_teacher,
+                            'second': trade_match.request_2.requesting_teacher,
+                        }
                     )
                 elif action == 'reject':
-                    notes = f"Rejected: {rejection_reason}" if rejection_reason else "Rejected by administrator"
+                    notes = gettext('Rejected: %(reason)s') % {'reason': rejection_reason} if rejection_reason else gettext('Rejected by administrator')
                     trade_match.reject(reviewer, notes=notes)
                     
                     messages.warning(
                         request, 
-                        f"Trade rejected. {trade_match.request_1.requesting_teacher} and "
-                        f"{trade_match.request_2.requesting_teacher} will see this as REJECTED with your reason."
+                        gettext('Trade rejected. %(first)s and %(second)s will see your reason.') % {
+                            'first': trade_match.request_1.requesting_teacher,
+                            'second': trade_match.request_2.requesting_teacher,
+                        }
                     )
             except TradeMatch.DoesNotExist:
-                messages.error(request, "Trade match not found.")
+                messages.error(request, gettext("Trade match not found."))
             except Exception as e:
-                messages.error(request, f"Error processing trade: {str(e)}")
+                messages.error(request, gettext("Error processing trade: %(error)s") % {'error': str(e)})
         
             # Redirect back to queue - if no timetable_slug, get one from the trade match
             if not timetable_slug and match_id:

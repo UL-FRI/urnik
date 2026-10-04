@@ -1,562 +1,86 @@
 {% extends "base.html" %}
-{% load static %}
-{% load timetable_extras %}
-{% load i18n %}
+{% load static i18n timetable_extras %}
 
 {% block title %}{% trans "Trade Request Details" %}{% endblock %}
-
-{% block media %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-<style>
-.detail-container {
-    max-width: 900px;
-    margin: 30px auto;
-    padding: 0 20px;
-}
-
-.detail-header {
-    color: white;
-    padding: 30px;
-    border-radius: 8px 8px 0 0;
-}
-
-.detail-header.status-open {
-    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
-}
-
-.detail-header.status-matched {
-    background: linear-gradient(135deg, #ffc107 0%, #d39e00 100%);
-}
-
-.detail-header.status-pending_approval {
-    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
-}
-
-.detail-header.status-approved {
-    background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%);
-}
-
-.detail-header.status-rejected {
-    background: linear-gradient(135deg, #dc3545 0%, #bd2130 100%);
-}
-
-.detail-header.status-cancelled,
-.detail-header.status-expired {
-    background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
-}
-
-.detail-header h2 {
-    margin: 0 0 10px 0;
-    font-size: 24px;
-    font-weight: 600;
-    color: white;
-}
-
-.detail-header .request-meta {
-    font-size: 14px;
-    opacity: 0.9;
-}
-
-.status-badge {
-    display: inline-block;
-    padding: 6px 14px;
-    border-radius: 15px;
-    font-size: 0.8em;
-    font-weight: bold;
-    text-transform: uppercase;
-    margin-top: 10px;
-}
-
-.status-open { background-color: #d4edda; color: #155724; }
-.status-matched { background-color: #fff3cd; color: #856404; }
-.status-pending_approval { background-color: #d1ecf1; color: #0c5460; }
-.status-approved { background-color: #cce5ff; color: #004085; }
-.status-rejected { background-color: #f8d7da; color: #721c24; }
-.status-cancelled { background-color: #e9ecef; color: #495057; }
-.status-expired { background-color: #e9ecef; color: #495057; }
-
-.detail-body {
-    background: white;
-    padding: 30px;
-    border-radius: 0 0 8px 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.section-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 20px;
-    padding-bottom: 8px;
-    border-bottom: 2px solid #e9ecef;
-}
-
-.trade-comparison {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 20px;
-    margin-bottom: 25px;
-    align-items: center;
-}
-
-.allocation-card {
-    background: #f8f9fa;
-    padding: 20px;
-    border-radius: 6px;
-    border: 1px solid #dee2e6;
-}
-
-.allocation-card h3 {
-    font-size: 13px;
-    text-transform: uppercase;
-    color: #6c757d;
-    margin: 0 0 12px 0;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-}
-
-.allocation-content {
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.allocation-content .activity-name {
-    font-size: 16px;
-    font-weight: 600;
-    color: #212529;
-    margin-bottom: 10px;
-    display: block;
-}
-
-.allocation-content .detail-line {
-    margin-bottom: 6px;
-    color: #495057;
-}
-
-.allocation-content .detail-line i {
-    width: 18px;
-    color: #6c757d;
-    margin-right: 6px;
-}
-
-.arrow-separator {
-    font-size: 24px;
-    color: #adb5bd;
-    text-align: center;
-}
-
-.reason-box {
-    background: #e7f3ff;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    border-radius: 4px;
-    margin-bottom: 25px;
-}
-
-.reason-box h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: #004085;
-    margin: 0 0 8px 0;
-}
-
-.reason-box p {
-    margin: 0;
-    color: #004085;
-    line-height: 1.5;
-}
-
-.match-info {
-    background: #fff3cd;
-    border-left: 4px solid #ffc107;
-    padding: 15px 20px;
-    border-radius: 4px;
-    margin-bottom: 25px;
-}
-
-.match-info h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: #856404;
-    margin: 0 0 8px 0;
-}
-
-.match-info .matched-teacher {
-    font-weight: 600;
-    color: #856404;
-}
-
-.approval-box {
-    background: #d4edda;
-    border-left: 4px solid #28a745;
-    padding: 15px 20px;
-    border-radius: 4px;
-    margin-bottom: 25px;
-}
-
-.approval-box h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: #155724;
-    margin: 0 0 8px 0;
-}
-
-.rejection-box {
-    background: #f8d7da;
-    border-left: 4px solid #dc3545;
-    padding: 15px 20px;
-    border-radius: 4px;
-    margin-bottom: 25px;
-}
-
-.rejection-box h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: #721c24;
-    margin: 0 0 8px 0;
-}
-
-.potential-matches {
-    margin-top: 30px;
-}
-
-.match-card {
-    background: #f8f9fa;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    padding: 15px;
-    margin-bottom: 12px;
-    transition: all 0.2s;
-}
-
-.match-card:hover {
-    background: #e9ecef;
-    border-color: #adb5bd;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.button-row {
-    display: flex;
-    gap: 12px;
-    margin-top: 25px;
-    padding-top: 20px;
-    border-top: 1px solid #e9ecef;
-}
-
-.btn {
-    padding: 10px 24px;
-    font-size: 15px;
-    font-weight: 500;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background-color 0.2s;
-    text-decoration: none;
-    display: inline-block;
-}
-
-.btn-primary {
-    background: #007bff;
-    color: white;
-}
-
-.btn-primary:hover {
-    background: #0056b3;
-    text-decoration: none;
-    color: white;
-}
-
-.btn-secondary {
-    background: #6c757d;
-    color: white;
-}
-
-.btn-secondary:hover {
-    background: #5a6268;
-    text-decoration: none;
-    color: white;
-}
-
-@media (max-width: 768px) {
-    .trade-comparison {
-        grid-template-columns: 1fr;
-        gap: 15px;
-    }
-    
-    .arrow-separator {
-        transform: rotate(90deg);
-    }
-    
-    .button-row {
-        flex-direction: column;
-    }
-    
-    .btn {
-        width: 100%;
-        text-align: center;
-    }
-}
-
-.timeline-item:last-child:after {
-    display: none;
-}
-
-.actions-panel {
-    background: #fff;
-    border-radius: 8px;
-    padding: 20px;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-}
-</style>
-{% endblock %}
+{% block media %}<link rel="stylesheet" href="{% static 'css/trade_requests.css' %}">{% endblock %}
 
 {% block body %}
-<div class="container-fluid">
-    <div class="detail-container">
-        <!-- Header -->
-        <div class="detail-header status-{{ trade_request.status|lower }}">
-            <h2>{% trans "Trade Request" %} #{{ trade_request.pk }}</h2>
-            <div class="request-meta">
-                {% trans "Requested by" %} <strong>{{ trade_request.requesting_teacher }}</strong> • 
-                {% trans "Created" %} {{ trade_request.created_at|date:"M d, Y H:i" }}
-                {% if trade_request.expires_at %} • Expires {{ trade_request.expires_at|date:"M d, Y" }}{% endif %}
-            </div>
-            <span class="status-badge status-{{ trade_request.status|lower }}">
-                <i class="{{ trade_request.status|status_icon }}"></i> {{ trade_request.get_status_display }}
-            </span>
-        </div>
+<div class="trade-page detail-container">
+    {% include "timetable/trade_requests/_messages.html" %}
+    <h1>{% trans "Trade Request" %} #{{ trade_request.pk }}</h1>
+    <p class="request-meta">
+        {% trans "Requested by" %} <strong>{{ trade_request.requesting_teacher }}</strong> ·
+        {% trans "Created" %} {{ trade_request.created_at|date:"M d, Y H:i" }}
+        {% if trade_request.expires_at %} · {% trans "Expires" %} {{ trade_request.expires_at|date:"M d, Y" }}{% endif %}
+    </p>
+    <p><span class="status-badge status-{{ trade_request.status|lower }}">{{ trade_request.get_status_display }}</span></p>
 
-        <div class="detail-body">
-            <!-- Trade Comparison -->
-            <div class="section-title">{% trans "Trade Details" %}</div>
-            
-            <div class="trade-comparison">
-                <div class="allocation-card">
-                    <h3><i class="fas fa-gift"></i> {% trans "They're Offering" %}</h3>
-                    <div class="allocation-content">
-                        <span class="activity-name">{{ trade_request.offered_allocation.activityRealization.activity.name }}</span>
-                        <div class="detail-line">
-                            <i class="fas fa-calendar"></i> {{ trade_request.offered_allocation.get_day_display }}
-                        </div>
-                        <div class="detail-line">
-                            <i class="fas fa-clock"></i> {{ trade_request.offered_allocation.start|format_time }} - {{ trade_request.offered_allocation.end|format_time }}
-                        </div>
-                        {% if trade_request.offered_allocation.classroom %}
-                        <div class="detail-line">
-                            <i class="fas fa-door-open"></i> {{ trade_request.offered_allocation.classroom }}
-                        </div>
-                        {% endif %}
-                        <div class="detail-line">
-                            <i class="fas fa-hourglass-half"></i> {{ trade_request.offered_allocation.duration|format_duration }}
-                        </div>
-                        {% if trade_request.original_offered_day or trade_request.original_offered_start or trade_request.original_offered_classroom %}
-                        <div class="detail-line">
-                            <i class="fas fa-history"></i> {% trans "Requested slot" %}:
-                            {% if trade_request.original_offered_day %}{{ trade_request.get_original_offered_day_display }}{% endif %}
-                            {% if trade_request.original_offered_start %} {{ trade_request.original_offered_start|format_time }}{% endif %}
-                            {% if trade_request.original_offered_classroom %} • {{ trade_request.original_offered_classroom }}{% endif %}
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                <div class="arrow-separator">→</div>
-                
-                <div class="allocation-card">
-                    <h3><i class="fas fa-star"></i> {% trans "They Want" %}</h3>
-                    <div class="allocation-content">
-                        {% if trade_request.desired_allocation %}
-                            <span class="activity-name">{{ trade_request.desired_allocation.activityRealization.activity.name }}</span>
-                            <div class="detail-line">
-                                <i class="fas fa-calendar"></i> {{ trade_request.desired_allocation.get_day_display }}
-                            </div>
-                            <div class="detail-line">
-                                <i class="fas fa-clock"></i> {{ trade_request.desired_allocation.start|format_time }} - {{ trade_request.desired_allocation.end|format_time }}
-                            </div>
-                            {% if trade_request.desired_allocation.classroom %}
-                            <div class="detail-line">
-                                <i class="fas fa-door-open"></i> {{ trade_request.desired_allocation.classroom }}
-                            </div>
-                            {% endif %}
-                            <div class="detail-line">
-                                <i class="fas fa-hourglass-half"></i> {{ trade_request.desired_allocation.duration|format_duration }}
-                            </div>
-                            {% if trade_request.original_desired_day or trade_request.original_desired_start_time or trade_request.original_desired_classroom %}
-                            <div class="detail-line">
-                                <i class="fas fa-history"></i> {% trans "Requested slot" %}:
-                                {% if trade_request.original_desired_day %}{{ trade_request.get_original_desired_day_display }}{% endif %}
-                                {% if trade_request.original_desired_start_time %} {{ trade_request.original_desired_start_time|format_time }}{% endif %}
-                                {% if trade_request.original_desired_classroom %} • {{ trade_request.original_desired_classroom }}{% endif %}
-                            </div>
-                            {% endif %}
-                        {% else %}
-                            <span class="activity-name" style="font-style: italic; color: #6c757d;">Flexible - any suitable time slot</span>
-                            {% if trade_request.desired_day %}
-                            <div class="detail-line">
-                                <i class="fas fa-calendar"></i> Preferred day: {% if trade_request.original_desired_day %}{{ trade_request.get_original_desired_day_display }}{% else %}{{ trade_request.get_desired_day_display }}{% endif %}
-                            </div>
-                            {% endif %}
-                            {% if trade_request.desired_start_time %}
-                            <div class="detail-line">
-                                <i class="fas fa-clock"></i> Preferred time: {% if trade_request.original_desired_start_time %}{{ trade_request.original_desired_start_time|format_time }}{% else %}{{ trade_request.desired_start_time|format_time }}{% endif %}
-                            </div>
-                            {% endif %}
-                            {% if trade_request.desired_duration %}
-                            <div class="detail-line">
-                                <i class="fas fa-hourglass-half"></i> Duration: {% if trade_request.original_desired_duration %}{{ trade_request.original_desired_duration|format_duration }}{% else %}{{ trade_request.desired_duration|format_duration }}{% endif %}
-                            </div>
-                            {% endif %}
-                            {% if trade_request.original_desired_classroom %}
-                            <div class="detail-line">
-                                <i class="fas fa-door-open"></i> Preferred classroom: {{ trade_request.original_desired_classroom }}
-                            </div>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Reason -->
-            {% if trade_request.reason %}
-            <div class="reason-box">
-                <h3><i class="fas fa-comment"></i> Their Reason</h3>
-                <p>{{ trade_request.reason }}</p>
-            </div>
-            {% endif %}
+    <h2>{% trans "Trade Details" %}</h2>
+    {% include "timetable/trade_requests/_request_slots.html" %}
+    {% if trade_request.status == 'APPROVED' %}
+        <p>{% trans "Current offered slot" %}: {{ trade_request.offered_allocation.get_day_display }}, {{ trade_request.offered_allocation.start|format_time }} · {{ trade_request.offered_allocation.classroom|default:"TBA" }}</p>
+        {% if trade_request.desired_allocation %}
+        <p>{% trans "Current desired slot" %}: {{ trade_request.desired_allocation.get_day_display }}, {{ trade_request.desired_allocation.start|format_time }} · {{ trade_request.desired_allocation.classroom|default:"TBA" }}</p>
+        {% endif %}
+    {% endif %}
 
-            <!-- Match Information -->
-            {% if trade_request.matched_with %}
-            <div class="match-info">
-                <h3><i class="fas fa-handshake"></i> Matched Trade</h3>
-                <p>
-                    {% trans "This request has been matched with" %} <span class="matched-teacher">{{ trade_request.matched_with.requesting_teacher }}</span>.
-                    <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=trade_request.matched_with.pk %}">{% trans "View their request" %}</a>
-                </p>
-            </div>
-            {% endif %}
-            
-            <!-- Approval/Rejection Info -->
-            {% if trade_request.status == 'APPROVED' and trade_request.approved_by %}
-            <div class="approval-box">
-                <h3><i class="fas fa-check-circle"></i> Approved</h3>
-                <p>
-                    This trade was approved by {{ trade_request.approved_by }} on {{ trade_request.approval_date|date:"M d, Y H:i" }}.
-                    {% if trade_request.approval_notes %}
-                    <br><strong>Note:</strong> {{ trade_request.approval_notes }}
-                    {% endif %}
-                </p>
-            </div>
-            {% elif trade_request.status == 'REJECTED' %}
-            <div class="rejection-box">
-                <h3><i class="fas fa-times-circle"></i> Rejected</h3>
-                <p>
-                    {% if trade_request.teacher_rejected_by %}
-                        Rejected by {{ trade_request.teacher_rejected_by }}.
-                        {% if trade_request.teacher_rejection_reason %}
-                        <br><strong>Reason:</strong> {{ trade_request.teacher_rejection_reason }}
-                        {% endif %}
-                    {% elif trade_request.approved_by %}
-                        Rejected by administrator {{ trade_request.approved_by }} on {{ trade_request.approval_date|date:"M d, Y H:i" }}.
-                        {% if trade_request.approval_notes %}
-                        <br><strong>Reason:</strong> {{ trade_request.approval_notes }}
-                        {% endif %}
-                    {% endif %}
-                </p>
-            </div>
-            {% endif %}
+    {% if trade_request.reason %}
+    <div class="reason-box"><h3>{% trans "Their Reason" %}</h3><p>{{ trade_request.reason }}</p></div>
+    {% endif %}
+    {% if trade_request.matched_with %}
+    <div class="match-info">
+        <h3>{% trans "Matched Trade" %}</h3>
+        <p>{% trans "This request has been matched with" %} {{ trade_request.matched_with.requesting_teacher }}.
+            <a href="{% url 'trade_request_detail' timetable_slug trade_request.matched_with.pk %}">{% trans "View their request" %}</a></p>
+    </div>
+    {% endif %}
 
-            <!-- Potential Matches -->
-            {% if potential_matches %}
-            <div class="potential-matches">
-                <div class="section-title"><i class="fas fa-search"></i> Potential Matches ({{ potential_matches|length }})</div>
-                <p style="color: #6c757d; font-size: 14px; margin-bottom: 15px;">Other trade requests that could be compatible with this one:</p>
-                
-                {% for match in potential_matches %}
-                <div class="match-card">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <strong>{{ match.requesting_teacher }}</strong>
-                            <div class="text-muted small">
-                                Offering: {{ match.offered_allocation.activityRealization.activity.name }} 
-                                ({{ match.offered_allocation.get_day_display }} {{ match.offered_allocation.start|format_time }})
-                            </div>
-                        </div>
-                        <div>
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=match.pk %}" class="btn btn-sm btn-primary">
-                                View Request
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
+    {% if trade_request.status == 'APPROVED' and trade_request.approved_by %}
+    <div class="approval-box">
+        <h3>{% trans "Approved" %}</h3>
+        <p>{{ trade_request.approved_by }} · {{ trade_request.approval_date|date:"M d, Y H:i" }}</p>
+        {% if trade_request.approval_notes %}<p>{% trans "Note" %}: {{ trade_request.approval_notes }}</p>{% endif %}
+    </div>
+    {% elif trade_request.status == 'REJECTED' %}
+    <div class="rejection-box">
+        <h3>{% trans "Rejected" %}</h3>
+        {% if trade_request.teacher_rejected_by %}<p>{% trans "Rejected by" %} {{ trade_request.teacher_rejected_by }}.</p>
+        {% elif trade_request.approved_by %}<p>{{ trade_request.approved_by }} · {{ trade_request.approval_date|date:"M d, Y H:i" }}</p>{% endif %}
+        {% if trade_request.teacher_rejection_reason %}<p>{% trans "Reason" %}: {{ trade_request.teacher_rejection_reason }}</p>
+        {% elif trade_request.approval_notes %}<p>{% trans "Reason" %}: {{ trade_request.approval_notes }}</p>{% endif %}
+    </div>
+    {% endif %}
 
-            <!-- Timeline -->
-            <div class="section-title">
-                <i class="fas fa-history"></i> {% trans "Timeline" %}
-            </div>
-            
-            <div class="allocation-card" style="margin-bottom: 20px;">
-                <div class="detail-line">
-                    <i class="fas fa-plus-circle" style="color: #667eea;"></i>
-                    <div>
-                        <strong>{% trans "Request Created" %}</strong><br>
-                        <small class="text-muted">{{ trade_request.created_at|date:"M d, Y H:i" }}</small>
-                    </div>
-                </div>
-                
-                {% if trade_request.matched_with %}
-                <div class="detail-line">
-                    <i class="fas fa-link" style="color: #ffc107;"></i>
-                    <div>
-                        <strong>{% trans "Matched with" %} {{ trade_request.matched_with.requesting_teacher }}</strong><br>
-                        <small class="text-muted">{% trans "Automatic matching system" %}</small>
-                    </div>
-                </div>
-                {% endif %}
-                
-                {% if trade_request.approval_date %}
-                <div class="detail-line">
-                    <i class="fas fa-check-circle" style="color: #28a745;"></i>
-                    <div>
-                        <strong>{{ trade_request.get_status_display }}</strong><br>
-                        <small class="text-muted">
-                            By {{ trade_request.approved_by }} {% trans "on" %} {{ trade_request.approval_date|date:"M d, Y H:i" }}
-                            {% if trade_request.approval_notes %}
-                            <br>{% trans "Note" %}: {{ trade_request.approval_notes }}
-                            {% endif %}
-                        </small>
-                    </div>
-                </div>
-                {% endif %}
-            </div>
+    {% if potential_matches %}
+    <h2>{% trans "Potential Matches" %} ({{ potential_matches|length }})</h2>
+    {% for match in potential_matches %}
+    <div class="match-card">
+        <strong>{{ match.requesting_teacher }}</strong> ·
+        {{ match.offered_allocation.activityRealization.activity.name }}
+        ({{ match.offered_allocation.get_day_display }} {{ match.offered_allocation.start|format_time }}) ·
+        <a href="{% url 'trade_request_detail' timetable_slug match.pk %}">{% trans "View Request" %}</a>
+    </div>
+    {% endfor %}
+    {% endif %}
 
-            <!-- Actions -->
-            <div class="button-row">
-                {% if timetable_slug %}
-                <a href="{% url 'my_trade_requests' timetable_slug %}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> {% trans "Back to My Requests" %}
-                </a>
-                {% else %}
-                <a href="{% url 'my_trade_requests' trade_request.offered_allocation.timetable.slug %}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left"></i> {% trans "Back to My Requests" %}
-                </a>
-                {% endif %}
-                
-                {% if user.teacher == trade_request.requesting_teacher and trade_request.status in 'OPEN,MATCHED' %}
-                    {% if timetable_slug %}
-                    <a href="{% url 'cancel_trade_request' timetable_slug trade_request.pk %}" class="btn btn-danger" onclick="return confirm('{% trans "Are you sure you want to cancel this trade request?" %}');">
-                        <i class="fas fa-times"></i> {% trans "Cancel Request" %}
-                    </a>
-                    {% else %}
-                    <a href="{% url 'cancel_trade_request' trade_request.offered_allocation.timetable.slug trade_request.pk %}" class="btn btn-danger" onclick="return confirm('{% trans "Are you sure you want to cancel this trade request?" %}');">
-                        <i class="fas fa-times"></i> {% trans "Cancel Request" %}
-                    </a>
-                    {% endif %}
-                {% endif %}
-            </div>
-        </div>
+    <h2>{% trans "Timeline" %}</h2>
+    <p>{% trans "Request Created" %}: {{ trade_request.created_at|date:"M d, Y H:i" }}</p>
+    {% if trade_request.matched_with %}<p>{% trans "Matched with" %} {{ trade_request.matched_with.requesting_teacher }}</p>{% endif %}
+    {% if trade_request.approval_date %}<p>{{ trade_request.get_status_display }} · {{ trade_request.approval_date|date:"M d, Y H:i" }}</p>{% endif %}
+
+    <div class="button-row">
+        {% if timetable_slug %}
+        <a href="{% url 'my_trade_requests' timetable_slug %}" class="btn">{% trans "Back to My Requests" %}</a>
+        {% else %}
+        <a href="{% url 'my_trade_requests' trade_request.offered_allocation.timetable.slug %}" class="btn">{% trans "Back to My Requests" %}</a>
+        {% endif %}
+
+        {% if user.teacher == trade_request.requesting_teacher and trade_request.status in 'OPEN,MATCHED,PENDING_APPROVAL' %}
+        <form method="post" action="{% url 'cancel_trade_request' trade_request.offered_allocation.timetable.slug trade_request.pk %}" onsubmit="return confirm('{% trans "Are you sure you want to cancel this trade request?" %}');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-reject">{% trans "Cancel Request" %}</button>
+        </form>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

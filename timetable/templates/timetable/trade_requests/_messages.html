@@ -1,0 +1,7 @@
+{% if messages %}
+<div role="status" aria-live="polite">
+    {% for message in messages %}
+    <p class="alert alert-{{ message.level_tag }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}

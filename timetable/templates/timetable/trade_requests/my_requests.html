@@ -1,931 +1,105 @@
 {% extends "base.html" %}
-{% load static %}
-{% load timetable_extras %}
-{% load i18n %}
+{% load static i18n timetable_extras %}
 
 {% block title %}{% trans "My Trade Requests" %}{% endblock %}
-
-{% block media %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-<style>
-.my-requests-container {
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.stats-row {
-    margin-bottom: 15px;
-}
-
-.stat-card {
-    background: #fff;
-    border-radius: 8px;
-    padding: 12px 15px;
-    text-align: center;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-    margin-bottom: 0;
-}
-
-.stat-number {
-    font-size: 2.5em;
-    font-weight: bold;
-    margin-bottom: 5px;
-}
-
-.stat-label {
-    color: #6c757d;
-    font-size: 0.9em;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.stat-open .stat-number { color: #007bff; }
-.stat-matched .stat-number { color: #ffc107; }
-.stat-pending .stat-number { color: #007bff; }
-.stat-approved .stat-number { color: #28a745; }
-.stat-rejected .stat-number { color: #dc3545; }
-
-.trade-card {
-    border: 3px solid #d1d5db !important;
-    border-radius: 10px !important;
-    margin-bottom: 15px !important;
-    padding: 18px !important;
-    background: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.06) !important;
-    transition: all 0.3s ease !important;
-    display: block !important;
-}
-
-.trade-card:hover {
-    box-shadow: 0 12px 24px rgba(0,0,0,0.25), 0 5px 10px rgba(0,0,0,0.2) !important;
-    transform: translateY(-3px);
-}
-
-.trade-card.status-open {
-    border-color: #007bff !important;
-    background: #f0f6ff !important;
-}
-
-.trade-card.status-matched {
-    border-color: #ffc107 !important;
-    background: #fffbf0 !important;
-}
-
-.trade-card.status-pending_approval {
-    border-color: #007bff !important;
-    background: #f0f6ff !important;
-}
-
-.trade-card.status-approved {
-    border-color: #28a745 !important;
-    background: #f0fff4 !important;
-}
-
-.trade-card.status-rejected {
-    border-color: #dc3545 !important;
-    background: #ffe6e6 !important;
-}
-
-.trade-card.status-cancelled {
-    border-color: #6c757d !important;
-    background: #f5f5f5 !important;
-}
-
-.trade-card.status-expired {
-    border-color: #6c757d !important;
-    background: #f5f5f5 !important;
-}
-
-.trade-card-compact {
-    padding: 15px;
-    margin-bottom: 12px;
-}
-
-.status-badge {
-    padding: 5px 12px;
-    border-radius: 15px;
-    font-size: 0.8em;
-    font-weight: bold;
-    text-transform: uppercase;
-}
-
-.status-open { background-color: #d4edda; color: #155724; }
-.status-matched { background-color: #fff3cd; color: #856404; }
-.status-pending_approval { background-color: #d1ecf1; color: #0c5460; }
-.status-approved { background-color: #cce5ff; color: #004085; }
-.status-rejected { background-color: #f8d7da; color: #721c24; }
-.status-cancelled { background-color: #e9ecef; color: #495057; }
-.status-expired { background-color: #e9ecef; color: #495057; }
-
-.allocation-summary {
-    background: #f8f9fa;
-    padding: 15px;
-    border-radius: 5px;
-    margin: 10px 0;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: #6c757d;
-}
-
-.empty-state i {
-    font-size: 4em;
-    margin-bottom: 20px;
-    color: #dee2e6;
-}
-
-.section-header {
-    margin: 15px 0 10px 0;
-    padding: 12px;
-    background: #f8f9fa;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    border: 2px solid transparent;
-    user-select: none;
-}
-
-.section-header:hover {
-    background: #e9ecef;
-    border-color: #dee2e6;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.section-header h4 {
-    margin: 0;
-    font-size: 1.1em;
-}
-
-.section-header h4 a {
-    display: block;
-    width: 100%;
-    color: inherit;
-    text-decoration: none;
-}
-
-.section-header a[aria-expanded="true"] .fa-chevron-down {
-    transform: rotate(180deg);
-}
-
-.section-header .fa-chevron-down {
-    transition: transform 0.3s ease;
-    font-size: 1em;
-    color: #6c757d;
-}
-
-.section-header:hover .fa-chevron-down {
-    color: #495057;
-}
-
-.btn-create-first {
-    background: #28a745;
-    color: white;
-    padding: 15px 30px;
-    border-radius: 25px;
-    text-decoration: none;
-    font-weight: bold;
-    display: inline-block;
-    margin-top: 20px;
-}
-
-.btn-create-first:hover {
-    background: #218838;
-    color: white;
-    text-decoration: none;
-}
-
-.matched-info {
-    background: #fff3cd;
-    border: 1px solid #ffeaa7;
-    border-radius: 5px;
-    padding: 15px;
-    margin-top: 15px;
-}
-
-.trade-action-buttons {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.btn-accept-trade {
-    background: white;
-    color: #28a745;
-    border: 1px solid #28a745;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    width: 100%;
-}
-
-.btn-accept-trade:hover {
-    background: #28a745;
-    color: white;
-}
-
-.btn-reject-trade {
-    background: white;
-    color: #dc3545;
-    border: 1px solid #dc3545;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
-    display: block;
-    text-align: center;
-    width: 100%;
-}
-
-.btn-reject-trade:hover {
-    background: #dc3545;
-    color: white;
-    text-decoration: none;
-}
-
-/* Collapsible section styling */
-.section-header h4 a[data-toggle="collapse"] .fa-chevron-down {
-    transition: transform 0.3s ease;
-}
-
-.section-header h4 a[data-toggle="collapse"][aria-expanded="false"] .fa-chevron-down {
-    transform: rotate(-90deg);
-}
-</style>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Handle collapsible sections without Bootstrap
-    document.querySelectorAll('[data-toggle="collapse"]').forEach(function(toggleElement) {
-        const sectionHeader = toggleElement.closest('.section-header');
-        
-        // Make entire section-header clickable
-        const clickHandler = function(e) {
-            e.preventDefault();
-            
-            // Get the target element
-            const targetId = toggleElement.getAttribute('href').substring(1);
-            const targetElement = document.getElementById(targetId);
-            
-            if (!targetElement) return;
-            
-            // Toggle the collapsed state
-            const isCurrentlyExpanded = toggleElement.getAttribute('aria-expanded') === 'true';
-            const newExpandedState = !isCurrentlyExpanded;
-            
-            // Update aria-expanded
-            toggleElement.setAttribute('aria-expanded', newExpandedState);
-            
-            // Toggle display
-            if (newExpandedState) {
-                targetElement.style.display = 'block';
-            } else {
-                targetElement.style.display = 'none';
-            }
-            
-            // Rotate chevron
-            const chevron = toggleElement.querySelector('.fa-chevron-down');
-            if (chevron) {
-                chevron.style.transform = newExpandedState ? 'rotate(0deg)' : 'rotate(-90deg)';
-            }
-        };
-        
-        // Add click handler to both the link and the section-header
-        toggleElement.addEventListener('click', clickHandler);
-        if (sectionHeader) {
-            sectionHeader.addEventListener('click', function(e) {
-                // Only trigger if clicking the header itself, not child elements
-                if (e.target === sectionHeader || e.target.tagName === 'H4') {
-                    clickHandler(e);
-                }
-            });
-        }
-    });
-    
-    // Initialize collapsed sections
-    document.querySelectorAll('.collapse').forEach(function(element) {
-        const toggleElement = document.querySelector('[href="#' + element.id + '"]');
-        if (toggleElement) {
-            const isExpanded = toggleElement.getAttribute('aria-expanded') === 'true';
-            element.style.display = isExpanded ? 'block' : 'none';
-            
-            // Set initial chevron rotation
-            const chevron = toggleElement.querySelector('.fa-chevron-down');
-            if (chevron) {
-                chevron.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)';
-            }
-        }
-    });
-});
-</script>
-{% endblock %}
+{% block media %}<link rel="stylesheet" href="{% static 'css/trade_requests.css' %}">{% endblock %}
 
 {% block body %}
-<div class="container-fluid">
-    
-    <div class="my-requests-container">
-        <h2>{% trans "My Trade Requests" %}</h2>
-        <p class="text-muted">{% trans "Manage your allocation trade requests" %}</p>
-        
-        <div class="mb-3">
-            <a href="{% url 'trade_request_list' timetable_slug %}" class="btn btn-outline-secondary">
-                <i class="fas fa-list"></i> {% trans "Browse All Requests" %}
-            </a>
-        </div>
+<div class="trade-page">
+    {% include "timetable/trade_requests/_messages.html" %}
+    <h1>{% trans "My Trade Requests" %}</h1>
+    <p>{% trans "Manage your allocation trade requests" %}</p>
+    <p><a href="{% url 'create_trade_request' timetable_slug %}">{% trans "Create Trade Request" %}</a></p>
+    {% if user.is_staff %}<p><a href="{% url 'trade_request_list' timetable_slug %}">{% trans "Browse All Requests" %}</a></p>{% endif %}
 
-        <!-- Section 1: My Requests -->
-        <h2><i class="fas fa-user"></i> {% trans "My Requests" %} {% if my_requests %}({{ my_requests|length }}){% endif %}</h2>
+    <h2>{% trans "My Requests" %} ({{ my_requests|length }})</h2>
+    <div class="stats-row">
+        <div class="stat-card"><div class="stat-number">{{ my_requests|length }}</div><div class="stat-label">{% trans "Total Requests" %}</div></div>
+        <div class="stat-card"><div class="stat-number">{{ my_requests|filter_by_status:'MATCHED'|length }}</div><div class="stat-label">{% trans "Matched" %}</div></div>
+        <div class="stat-card"><div class="stat-number">{{ my_requests|filter_by_status:'APPROVED'|length }}</div><div class="stat-label">{% trans "Approved" %}</div></div>
+        <div class="stat-card"><div class="stat-number">{{ my_requests|filter_by_status:'REJECTED'|length }}</div><div class="stat-label">{% trans "Rejected" %}</div></div>
+    </div>
 
-        <!-- Statistics -->
-        <div class="stats-row" style="display: flex; gap: 15px; margin-bottom: 20px;">
-            <div class="stat-card stat-open" style="flex: 1; min-width: 0;">
-                <div class="stat-number">{{ my_requests|length|default:0 }}</div>
-                <div class="stat-label">{% trans "Total Requests" %}</div>
-            </div>
-            <div class="stat-card stat-matched" style="flex: 1; min-width: 0;">
-                <div class="stat-number">
-                    {{ my_requests|filter_by_status:'MATCHED'|length }}
-                </div>
-                <div class="stat-label">{% trans "Matched" %}</div>
-            </div>
-            <div class="stat-card stat-approved" style="flex: 1; min-width: 0;">
-                <div class="stat-number">
-                    {{ my_requests|filter_by_status:'APPROVED'|length }}
-                </div>
-                <div class="stat-label">{% trans "Approved" %}</div>
-            </div>
-            <div class="stat-card stat-rejected" style="flex: 1; min-width: 0;">
-                <div class="stat-number">
-                    {{ my_requests|filter_by_status:'REJECTED'|length }}
-                </div>
-                <div class="stat-label">{% trans "Rejected" %}</div>
-            </div>
-        </div>
-
-        {% if my_requests %}
-
-            <!-- Requests Awaiting Admin Approval (Matched, Pending) -->
-            <div class="section-header" style="margin-top: 30px;">
-                <h4>
-                    <a data-toggle="collapse" href="#adminApprovalSection" role="button" aria-expanded="true" aria-controls="adminApprovalSection" style="text-decoration: none; color: inherit;">
-                        <i class="fas fa-hourglass-half"></i> {% trans "Awaiting Admin Approval" %}
-                        <i class="fas fa-chevron-down" style="float: right; transition: transform 0.3s;"></i>
-                    </a>
-                </h4>
-            </div>
-            <div class="collapse show" id="adminApprovalSection">
+    {% if my_requests %}
+        <details open>
+            <summary>{% trans "Awaiting Admin Approval" %}</summary>
             {% for request in my_requests %}
                 {% if request.status in 'MATCHED,PENDING_APPROVAL' %}
-            <div class="trade-card status-{{ request.status|lower }}">
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="d-flex justify-content-between align-items-start mb-3">
-                            <h5>
-                                Trade Request #{{ request.pk }}
-                                <span class="status-badge status-{{ request.status|lower }}">
-                                    <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                </span>
-                            </h5>
-                            <small class="text-muted">Created: {{ request.created_at|date:"M d, Y H:i" }} ({{ request.created_at|time_since_short }})</small>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <strong>🔄 {% trans "You're offering" %}:</strong>
-                                <div class="allocation-summary">
-                                    <strong title="{{ request.offered_allocation.activityRealization.activity.name }}">{{ request.offered_allocation.activityRealization.activity.name|truncate_activity:40 }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }}<br>
-                                    <i class="fas fa-door-open"></i> {{ request.offered_allocation.classroom|default:"TBA" }}<br>
-                                    <i class="fas fa-clock"></i> {{ request.offered_allocation.duration|format_duration }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <strong>💡 {% trans "You want" %}:</strong>
-                                <div class="allocation-summary">
-                                    {% if request.desired_allocation %}
-                                        <strong title="{{ request.desired_allocation.activityRealization.activity.name }}">{{ request.desired_allocation.activityRealization.activity.name|truncate_activity:40 }}</strong><br>
-                                        <i class="fas fa-calendar"></i> {{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }}<br>
-                                        <i class="fas fa-door-open"></i> {{ request.desired_allocation.classroom|default:"TBA" }}<br>
-                                        <i class="fas fa-clock"></i> {{ request.desired_allocation.duration|format_duration }}
-                                    {% else %}
-                                        <em>🎯 Flexible requirements:</em><br>
-                                        {% if request.desired_day %}<i class="fas fa-calendar"></i> {{ request.get_desired_day_display|format_day_short }}<br>{% endif %}
-                                        {% if request.desired_start_time %}<i class="fas fa-clock"></i> {{ request.desired_start_time|format_time }}<br>{% endif %}
-                                        {% if request.desired_duration %}<i class="fas fa-hourglass-half"></i> {{ request.desired_duration|format_duration }}<br>{% endif %}
-                                        {% if not request.desired_day and not request.desired_start_time and not request.desired_duration %}
-                                            <span class="text-success">✨ Any suitable allocation</span>
-                                        {% endif %}
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        
-                        {% if request.reason %}
-                        <div class="mt-3">
-                            <strong>Reason:</strong> {{ request.reason }}
-                        </div>
-                        {% endif %}
-                        
-                        {% if request.matched_with %}
-                        <div class="matched-info">
-                            <strong><i class="fas fa-handshake text-warning"></i> Matched with:</strong> 
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.matched_with.pk %}" class="font-weight-bold">
-                                {{ request.matched_with.requesting_teacher }}
-                            </a>
-                            <div class="mt-2">
-                                <small><i class="fas fa-hourglass-half"></i> This trade is now waiting for administrative approval.</small>
-                            </div>
-                        </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="col-md-4">
-                        {% if request.expires_at %}
-                        <div class="mb-2">
-                            <small class="text-muted">
-                                <i class="fas fa-hourglass-end"></i> Expires: {{ request.expires_at|date:"M d, Y H:i" }}
-                            </small>
-                        </div>
-                        {% endif %}
-                        
-                        <div class="btn-group-vertical" style="width: 100%;">
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-eye"></i> View Details
-                            </a>
-                            
-                            {% if request.status in 'OPEN,MATCHED,PENDING_APPROVAL' %}
-                            <a href="{% url 'cancel_trade_request' timetable_slug request.pk %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('Are you sure you want to cancel this request?');">
-                                <i class="fas fa-times"></i> Cancel Request
-                            </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
+                    {% include "timetable/trade_requests/_request_row.html" with request=request %}
                 {% endif %}
             {% endfor %}
-            </div>
+        </details>
 
-            <!-- Requests Awaiting Colleague Response (Open) -->
-            <div class="section-header" style="margin-top: 30px;">
-                <h4>
-                    <a data-toggle="collapse" href="#colleagueResponseSection" role="button" aria-expanded="true" aria-controls="colleagueResponseSection" style="text-decoration: none; color: inherit;">
-                        <i class="fas fa-clock"></i> {% trans "Awaiting Colleague Response" %}
-                        <i class="fas fa-chevron-down" style="float: right; transition: transform 0.3s;"></i>
-                    </a>
-                </h4>
-            </div>
-            <div class="collapse show" id="colleagueResponseSection">
+        <details open>
+            <summary>{% trans "Awaiting Colleague Response" %}</summary>
             {% for request in my_requests %}
                 {% if request.status == 'OPEN' %}
-            <div class="trade-card status-{{ request.status|lower }}">
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="d-flex justify-content-between align-items-start mb-3">
-                            <h5>
-                                Trade Request #{{ request.pk }}
-                                <span class="status-badge status-{{ request.status|lower }}">
-                                    <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                </span>
-                            </h5>
-                            <small class="text-muted">Created: {{ request.created_at|date:"M d, Y H:i" }} ({{ request.created_at|time_since_short }})</small>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <strong>�� {% trans "You're offering" %}:</strong>
-                                <div class="allocation-summary">
-                                    <strong title="{{ request.offered_allocation.activityRealization.activity.name }}">{{ request.offered_allocation.activityRealization.activity.name|truncate_activity:40 }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }}<br>
-                                    <i class="fas fa-door-open"></i> {{ request.offered_allocation.classroom|default:"TBA" }}<br>
-                                    <i class="fas fa-clock"></i> {{ request.offered_allocation.duration|format_duration }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <strong>💡 {% trans "You want" %}:</strong>
-                                <div class="allocation-summary">
-                                    {% if request.desired_allocation %}
-                                        <strong title="{{ request.desired_allocation.activityRealization.activity.name }}">{{ request.desired_allocation.activityRealization.activity.name|truncate_activity:40 }}</strong><br>
-                                        <i class="fas fa-calendar"></i> {{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }}<br>
-                                        <i class="fas fa-door-open"></i> {{ request.desired_allocation.classroom|default:"TBA" }}<br>
-                                        <i class="fas fa-clock"></i> {{ request.desired_allocation.duration|format_duration }}
-                                    {% else %}
-                                        <em>🎯 Flexible requirements:</em><br>
-                                        {% if request.desired_day %}<i class="fas fa-calendar"></i> {{ request.get_desired_day_display|format_day_short }}<br>{% endif %}
-                                        {% if request.desired_start_time %}<i class="fas fa-clock"></i> {{ request.desired_start_time|format_time }}<br>{% endif %}
-                                        {% if request.desired_duration %}<i class="fas fa-hourglass-half"></i> {{ request.desired_duration|format_duration }}<br>{% endif %}
-                                        {% if not request.desired_day and not request.desired_start_time and not request.desired_duration %}
-                                            <span class="text-success">✨ Any suitable allocation</span>
-                                        {% endif %}
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        
-                        {% if request.reason %}
-                        <div class="mt-3">
-                            <strong>Reason:</strong> {{ request.reason }}
-                        </div>
-                        {% endif %}
-                        
-                        {% if request.status == 'REJECTED' %}
-                        <div class="mt-3" style="background: #f8d7da; border: 1px solid #f5c6cb; border-radius: 5px; padding: 15px;">
-                            <strong style="color: #721c24;"><i class="fas fa-times-circle"></i> {% trans "Trade Rejected by Administrator" %}</strong><br>
-                            {% if request.approval_notes %}
-                            <div style="color: #721c24; margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.5); border-radius: 3px;">
-                                <strong>Reason:</strong> {{ request.approval_notes }}
-                            </div>
-                            {% endif %}
-                            {% if request.approval_date %}
-                            <small style="color: #856404; margin-top: 8px; display: block;">
-                                <i class="fas fa-clock"></i> {% trans "Rejected on" %} {{ request.approval_date|date:"M d, Y H:i" }}
-                                {% if request.approved_by %} by {{ request.approved_by }}{% endif %}
-                            </small>
-                            {% endif %}
-                            <small style="color: #856404; margin-top: 8px; display: block; font-style: italic;">
-                                You can create a new trade request if needed.
-                            </small>
-                        </div>
-                        {% endif %}
-                        
-                        {% if request.matched_with %}
-                        <div class="matched-info">
-                            <strong><i class="fas fa-handshake text-warning"></i> Matched with:</strong> 
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.matched_with.pk %}" class="font-weight-bold">
-                                {{ request.matched_with.requesting_teacher }}
-                            </a>
-                            <div class="mt-2">
-                                <small><i class="fas fa-hourglass-half"></i> This trade is now waiting for administrative approval.</small>
-                            </div>
-                        </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="col-md-4">
-                        {% if request.expires_at %}
-                        <div class="mb-2">
-                            <small class="text-muted">
-                                <i class="fas fa-hourglass-end"></i> Expires: {{ request.expires_at|date:"M d, Y H:i" }}
-                            </small>
-                        </div>
-                        {% endif %}
-                        
-                        <div class="btn-group-vertical" style="width: 100%;">
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-eye"></i> View Details
-                            </a>
-                            
-                            {% if request.status in 'OPEN,MATCHED' %}
-                            <a href="{% url 'cancel_trade_request' timetable_slug request.pk %}" class="btn btn-outline-danger btn-sm">
-                                <i class="fas fa-times"></i> Cancel Request
-                            </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
+                    {% include "timetable/trade_requests/_request_row.html" with request=request %}
                 {% endif %}
             {% endfor %}
-            </div>
+        </details>
 
-            <!-- Approved Trade Requests (Collapsible) -->
-            {% with approved_requests=my_requests|filter_by_status:'APPROVED' %}
-            {% if approved_requests %}
-            <div class="section-header" style="margin-top: 30px;">
-                <h4>
-                    <a data-toggle="collapse" href="#approvedSection" role="button" aria-expanded="false" aria-controls="approvedSection" style="text-decoration: none; color: inherit;">
-                        <i class="fas fa-check-circle text-success"></i> {% trans "Approved Trade Requests" %} ({{ approved_requests|length }})
-                        <i class="fas fa-chevron-down" style="float: right; transition: transform 0.3s;"></i>
-                    </a>
-                </h4>
-            </div>
-            <div class="collapse" id="approvedSection">
-                {% for request in approved_requests %}
-                <div class="trade-card trade-card-compact status-{{ request.status|lower }}">
-                    <div class="row">
-                        <div class="col-md-10">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <h6>
-                                    Trade Request #{{ request.pk }}
-                                    <span class="status-badge status-{{ request.status|lower }}">
-                                        <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                    </span>
-                                </h6>
-                                <small class="text-muted">{{ request.created_at|date:"M d, Y" }}</small>
-                            </div>
-                            <div style="font-size: 0.9em;">
-                                <strong>{% trans "Offered" %}:</strong> {{ request.offered_allocation.activityRealization.activity.name|truncate_activity:35 }} 
-                                ({{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }})
-                                <strong style="margin-left: 15px;">{% trans "Got" %}:</strong> 
-                                {% if request.desired_allocation %}
-                                    {{ request.desired_allocation.activityRealization.activity.name|truncate_activity:35 }}
-                                    ({{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }})
-                                {% else %}
-                                    Flexible
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="col-md-2 text-right">
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-eye"></i> {% trans "Details" %}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-            {% endwith %}
-
-            <!-- Rejected Trade Requests (Collapsible) -->
-            {% with rejected_requests=my_requests|filter_by_status:'REJECTED' %}
-            {% if rejected_requests %}
-            <div class="section-header" style="margin-top: 30px;">
-                <h4>
-                    <a data-toggle="collapse" href="#rejectedSection" role="button" aria-expanded="false" aria-controls="rejectedSection" style="text-decoration: none; color: inherit;">
-                        <i class="fas fa-times-circle text-danger"></i> {% trans "Rejected Trade Requests" %} ({{ rejected_requests|length }})
-                        <i class="fas fa-chevron-down" style="float: right; transition: transform 0.3s;"></i>
-                    </a>
-                </h4>
-            </div>
-            <div class="collapse" id="rejectedSection">
-                {% for request in rejected_requests %}
-                <div class="trade-card trade-card-compact status-{{ request.status|lower }}">
-                    <div class="row">
-                        <div class="col-md-10">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <h6>
-                                    Trade Request #{{ request.pk }}
-                                    <span class="status-badge status-{{ request.status|lower }}">
-                                        <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                    </span>
-                                </h6>
-                                <small class="text-muted">{{ request.created_at|date:"M d, Y" }}</small>
-                            </div>
-                            <div style="font-size: 0.9em;">
-                                <strong>{% trans "Offered" %}:</strong> {{ request.offered_allocation.activityRealization.activity.name|truncate_activity:35 }} 
-                                ({{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }})
-                                <strong style="margin-left: 15px;">{% trans "Wanted" %}:</strong> 
-                                {% if request.desired_allocation %}
-                                    {{ request.desired_allocation.activityRealization.activity.name|truncate_activity:35 }}
-                                    ({{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }})
-                                {% else %}
-                                    Flexible
-                                {% endif %}
-                            </div>
-                            {% if request.teacher_rejected_by %}
-                            <div style="margin-top: 8px; padding: 10px; background: #fff3cd; border: 2px solid #ffc107; border-radius: 5px; font-size: 0.85em;">
-                                <strong style="color: #856404;"><i class="fas fa-user-times"></i> Rejected by {{ request.teacher_rejected_by }}</strong>
-                                {% if request.teacher_rejection_reason %}
-                                <div style="margin-top: 5px;">{{ request.teacher_rejection_reason }}</div>
-                                {% endif %}
-                            </div>
-                            {% elif request.approval_notes %}
-                            <div style="margin-top: 8px; padding: 10px; background: #f8d7da; border: 2px solid #dc3545; border-radius: 5px; font-size: 0.85em;">
-                                <strong style="color: #721c24;"><i class="fas fa-exclamation-circle"></i> {% trans "Admin Rejection" %}:</strong> {{ request.approval_notes }}
-                            </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-2 text-right">
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-eye"></i> {% trans "Details" %}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-            {% endwith %}
-        {% endif %}
-
-        <!-- Requests You Can Fulfill (Always Show) -->
-        {% if relevant_requests %}
-        <div class="section-header" style="margin-top: 30px;">
-            <h4>
-                <a data-toggle="collapse" href="#fulfillableSection" role="button" aria-expanded="true" aria-controls="fulfillableSection" style="text-decoration: none; color: inherit;">
-                    <i class="fas fa-bell"></i> {% trans "Requests You Can Fulfill" %} ({{ relevant_requests|length }})
-                    <i class="fas fa-chevron-down" style="float: right;"></i>
-                </a>
-            </h4>
-        </div>
-        <div class="collapse show" id="fulfillableSection">
-            <p style="padding: 0 15px; margin-bottom: 10px; font-size: 0.9em;">{% trans "These teachers want time slots that you currently teach. You can help them!" %}</p>
-            
-            {% for request in relevant_requests %}
-            <div class="trade-card status-{{ request.status|lower }}">
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <h5>
-                                <strong>{{ request.requesting_teacher }}</strong> {% trans "wants your time slot" %}
-                                <span class="status-badge status-{{ request.status|lower }}">
-                                    <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                </span>
-                            </h5>
-                            <small class="text-muted">{{ request.created_at|date:"M d, Y" }}</small>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <strong>🎁 {% trans "They're offering" %}:</strong>
-                                <div class="allocation-summary">
-                                    <strong title="{{ request.offered_allocation.activityRealization.activity.name }}">{{ request.offered_allocation.activityRealization.activity.name|truncate_activity:35 }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }}<br>
-                                    <i class="fas fa-door-open"></i> {{ request.offered_allocation.classroom|default:"TBA" }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <strong>⭐ {% trans "They want (you teach this!)" %}:</strong>
-                                <div class="allocation-summary" style="background: #d4edda; border: 2px solid #28a745;">
-                                    {% if request.desired_allocation %}
-                                        <strong title="{{ request.desired_allocation.activityRealization.activity.name }}">{{ request.desired_allocation.activityRealization.activity.name|truncate_activity:35 }}</strong><br>
-                                        <i class="fas fa-calendar"></i> {{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }}<br>
-                                        <i class="fas fa-door-open"></i> {{ request.desired_allocation.classroom|default:"TBA" }}
-                                    {% elif request.overlapping_allocations and request.overlapping_allocations|length > 0 %}
-                                        <em>🎯 Overlaps with your time slots:</em>
-                                        <ul style="margin: 8px 0 0 0; padding-left: 18px;">
-                                        {% for alloc in request.overlapping_allocations %}
-                                            <li>
-                                                <strong title="{{ alloc.activityRealization.activity.name }}">{{ alloc.activityRealization.activity.name|truncate_activity:35 }}</strong>,
-                                                <i class="fas fa-calendar"></i> {{ alloc.get_day_display|format_day_short }},
-                                                {{ alloc.start|format_time }},
-                                                <i class="fas fa-door-open"></i> {{ alloc.classroom|default:"TBA" }}
-                                            </li>
-                                        {% endfor %}
-                                        </ul>
-                                    {% else %}
-                                        <em>🎯 Flexible - any of your time slots</em>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        
-                        {% if request.reason %}
-                        <div class="mt-2">
-                            <strong>{% trans "Reason" %}:</strong> {{ request.reason }}
-                        </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="col-md-4 text-right">
-                        <div style="display: flex; flex-direction: column; gap: 8px;">
-                            {% if request.status == 'MATCHED' and request.matched_with.requesting_teacher == teacher %}
-                                <!-- Teacher has already accepted this trade -->
-                                <div class="alert alert-info" style="margin: 0; padding: 12px;">
-                                    <i class="fas fa-check-circle"></i> <strong>{% trans "You accepted this trade!" %}</strong><br>
-                                    <small>Awaiting admin approval</small>
-                                </div>
-                            {% elif request.status == 'MATCHED' %}
-                                <!-- Someone else accepted this trade -->
-                                <div class="alert alert-warning" style="margin: 0; padding: 12px;">
-                                    <i class="fas fa-user-check"></i> <strong>Already matched</strong><br>
-                                    <small>{% trans "Another teacher accepted this" %}</small>
-                                </div>
-                            {% elif request.status == 'OPEN' %}
-                                <!-- Still available to accept or reject -->
-                                <div class="trade-action-buttons">
-                                    <form method="POST" action="{% url 'respond_to_trade_request' timetable_slug request.pk %}" style="margin: 0;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-accept-trade btn-block">
-                                            <i class="fas fa-handshake"></i> {% trans "Accept Trade" %}
-                                        </button>
-                                    </form>
-                                    <a href="{% url 'reject_trade_request' timetable_slug request.pk %}" class="btn-reject-trade">
-                                        <i class="fas fa-times"></i> {% trans "Reject" %}
-                                    </a>
-                                </div>
-                            {% endif %}
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm btn-block">
-                                <i class="fas fa-eye"></i> {% trans "View Details" %}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        {% with approved=my_requests|filter_by_status:'APPROVED' %}
+        {% if approved %}
+        <details>
+            <summary>{% trans "Approved Trade Requests" %} ({{ approved|length }})</summary>
+            {% for request in approved %}
+                {% include "timetable/trade_requests/_request_row.html" with request=request %}
             {% endfor %}
-            </div>
-        </div>
+        </details>
         {% endif %}
+        {% endwith %}
 
-        <!-- Trades Directed at Me -->
-        {% if directed_at_me %}
-        <div class="section-header" style="margin-top: 30px;">
-            <h4>
-                <a data-toggle="collapse" href="#directedSection" role="button" aria-expanded="true" aria-controls="directedSection" style="text-decoration: none; color: inherit;">
-                    <i class="fas fa-arrow-right"></i> {% trans "Trades Directed at Me" %} ({{ directed_at_me|length }})
-                    <i class="fas fa-chevron-down" style="float: right;"></i>
-                </a>
-            </h4>
-        </div>
-        <div class="collapse show" id="directedSection">
-            <p style="padding: 0 15px; margin-bottom: 10px; font-size: 0.9em;">{% trans "Teachers want to trade for your time slots. Review what they're offering!" %}</p>
-            
-            {% for request in directed_at_me %}
-            <div class="trade-card status-{{ request.status|lower }}">
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <h5>
-                                <strong>{{ request.requesting_teacher }}</strong> {% trans "wants to trade" %}
-                                <span class="status-badge status-{{ request.status|lower }}">
-                                    <i class="{{ request.status|status_icon }}"></i> {{ request.get_status_display }}
-                                </span>
-                            </h5>
-                            <small class="text-muted">{{ request.created_at|date:"M d, Y" }}</small>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <strong>🎁 {% trans "They're offering" %}:</strong>
-                                <div class="allocation-summary">
-                                    <strong title="{{ request.offered_allocation.activityRealization.activity.name }}">{{ request.offered_allocation.activityRealization.activity.name|truncate_activity:35 }}</strong><br>
-                                    <i class="fas fa-calendar"></i> {{ request.offered_allocation.get_day_display|format_day_short }}, {{ request.offered_allocation.start|format_time }}<br>
-                                    <i class="fas fa-door-open"></i> {{ request.offered_allocation.classroom|default:"TBA" }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <strong>⭐ {% trans "They want (you teach this!)" %}:</strong>
-                                <div class="allocation-summary" style="background: #d4edda; border: 2px solid #28a745;">
-                                    {% if request.desired_allocation %}
-                                        <strong title="{{ request.desired_allocation.activityRealization.activity.name }}">{{ request.desired_allocation.activityRealization.activity.name|truncate_activity:35 }}</strong><br>
-                                        <i class="fas fa-calendar"></i> {{ request.desired_allocation.get_day_display|format_day_short }}, {{ request.desired_allocation.start|format_time }}<br>
-                                        <i class="fas fa-door-open"></i> {{ request.desired_allocation.classroom|default:"TBA" }}
-                                    {% else %}
-                                        <em>🎯 Flexible - any of your time slots</em>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        
-                        {% if request.reason %}
-                        <div class="mt-2">
-                            <strong>{% trans "Reason" %}:</strong> {{ request.reason }}
-                        </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="col-md-4 text-right">
-                        <div style="display: flex; flex-direction: column; gap: 8px;">
-                            {% if request.status == 'MATCHED' and request.matched_with.requesting_teacher == teacher %}
-                                <!-- Teacher has already accepted this trade -->
-                                <div class="alert alert-info" style="margin: 0; padding: 12px;">
-                                    <i class="fas fa-check-circle"></i> <strong>{% trans "You accepted this trade!" %}</strong><br>
-                                    <small>Awaiting admin approval</small>
-                                </div>
-                            {% elif request.status == 'MATCHED' %}
-                                <!-- Someone else accepted this trade -->
-                                <div class="alert alert-warning" style="margin: 0; padding: 12px;">
-                                    <i class="fas fa-user-check"></i> <strong>Already matched</strong><br>
-                                    <small>{% trans "Another teacher accepted this" %}</small>
-                                </div>
-                            {% elif request.status == 'OPEN' %}
-                                <!-- Still available to accept or reject -->
-                                <div class="trade-action-buttons">
-                                    <form method="POST" action="{% url 'respond_to_trade_request' timetable_slug request.pk %}" style="margin: 0;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-accept-trade btn-block">
-                                            <i class="fas fa-handshake"></i> {% trans "Accept Trade" %}
-                                        </button>
-                                    </form>
-                                    <a href="{% url 'reject_trade_request' timetable_slug request.pk %}" class="btn-reject-trade">
-                                        <i class="fas fa-times"></i> {% trans "Reject" %}
-                                    </a>
-                                </div>
-                            {% endif %}
-                            <a href="{% url 'trade_request_detail' timetable_slug=timetable_slug pk=request.pk %}" class="btn btn-outline-primary btn-sm btn-block">
-                                <i class="fas fa-eye"></i> {% trans "View Details" %}
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        {% with rejected=my_requests|filter_by_status:'REJECTED' %}
+        {% if rejected %}
+        <details>
+            <summary>{% trans "Rejected Trade Requests" %} ({{ rejected|length }})</summary>
+            {% for request in rejected %}
+                {% include "timetable/trade_requests/_request_row.html" with request=request %}
             {% endfor %}
-            </div>
-        </div>
+        </details>
         {% endif %}
-    </div>
+        {% endwith %}
+
+        {% with cancelled=my_requests|filter_by_status:'CANCELLED' %}
+        {% with expired=my_requests|filter_by_status:'EXPIRED' %}
+        {% if cancelled or expired %}
+        <details>
+            {% with cancelled_count=cancelled|length expired_count=expired|length %}
+            <summary>{% trans "Other Trade Requests" %} ({{ cancelled_count|add:expired_count }})</summary>
+            {% endwith %}
+            {% for request in cancelled %}
+                {% include "timetable/trade_requests/_request_row.html" with request=request %}
+            {% endfor %}
+            {% for request in expired %}
+                {% include "timetable/trade_requests/_request_row.html" with request=request %}
+            {% endfor %}
+        </details>
+        {% endif %}
+        {% endwith %}
+        {% endwith %}
+    {% else %}
+        <p>{% trans "You have not created any trade requests yet." %}</p>
+    {% endif %}
+
+    {% if relevant_requests %}
+    <details open>
+        <summary>{% trans "Requests You Can Fulfill" %} ({{ relevant_requests|length }})</summary>
+        <p>{% trans "These teachers want time slots that you currently teach. You can help them!" %}</p>
+        {% for request in relevant_requests %}
+            {% include "timetable/trade_requests/_request_row.html" with request=request incoming=1 %}
+        {% endfor %}
+    </details>
+    {% endif %}
+
+    {% if directed_at_me %}
+    <details open>
+        <summary>{% trans "Trades Directed at Me" %} ({{ directed_at_me|length }})</summary>
+        <p>{% trans "Teachers want to trade for your time slots. Review what they're offering!" %}</p>
+        {% for request in directed_at_me %}
+            {% include "timetable/trade_requests/_request_row.html" with request=request incoming=1 %}
+        {% endfor %}
+    </details>
+    {% endif %}
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-// Handle chevron rotation on collapse toggle
-$(document).ready(function() {
-    $('#approvedSection, #rejectedSection').on('show.bs.collapse', function () {
-        $(this).prev('.section-header').find('.fa-chevron-down').css('transform', 'rotate(180deg)');
-    });
-    
-    $('#approvedSection, #rejectedSection').on('hide.bs.collapse', function () {
-        $(this).prev('.section-header').find('.fa-chevron-down').css('transform', 'rotate(0deg)');
-    });
-});
-</script>
 {% endblock %}

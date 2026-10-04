@@ -1160,13 +1160,13 @@ class TradeRequestForm(forms.ModelForm):
             'expires_at': gettext_lazy('Request expires (optional)'),
         }
         help_texts = {
-            'offered_allocation': 'The time slot you want to exchange with another teacher',
-            'desired_allocation': 'A specific time slot you want, or leave empty to specify preferences',
-            'desired_day': 'Choose a preferred day for your new time slot',
-            'desired_start_time': 'Choose a preferred start time for your new time slot',
-            'desired_duration': 'How many hours should your new time slot last?',
-            'desired_classroom': 'Choose a preferred classroom for your new time slot',
-            'expires_at': 'When should this request automatically expire?',
+            'offered_allocation': gettext_lazy('The time slot you want to exchange with another teacher'),
+            'desired_allocation': gettext_lazy('A specific time slot you want, or leave empty to specify preferences'),
+            'desired_day': gettext_lazy('Choose a preferred day for your new time slot'),
+            'desired_start_time': gettext_lazy('Choose a preferred start time for your new time slot'),
+            'desired_duration': gettext_lazy('How many hours should your new time slot last?'),
+            'desired_classroom': gettext_lazy('Choose a preferred classroom for your new time slot'),
+            'expires_at': gettext_lazy('When should this request automatically expire?'),
         }
     
     def __init__(self, *args, **kwargs):
@@ -1230,9 +1230,11 @@ class TradeRequestForm(forms.ModelForm):
         if timetable:
             from timetable.models import Classroom
             # Get all classrooms used in this timetable
-            classroom_ids = Allocation.objects.filter(
+            classroom_ids = set(Allocation.objects.filter(
                 timetable=timetable
-            ).values_list('classroom', flat=True).distinct()
+            ).values_list('classroom', flat=True).distinct())
+            if timetable.classroomset_id:
+                classroom_ids.update(timetable.classroomset.classrooms.values_list('pk', flat=True))
             
             classrooms = Classroom.objects.filter(id__in=classroom_ids).order_by('name')
             self.fields['desired_classroom'].queryset = classrooms
@@ -1256,24 +1258,26 @@ class TradeRequestForm(forms.ModelForm):
     
     def clean(self):
         cleaned_data = super().clean()
+        from timetable.trade_validation import validate_trade_room
         desired_allocation = cleaned_data.get('desired_allocation')
         desired_day = cleaned_data.get('desired_day')
         desired_start_time = cleaned_data.get('desired_start_time')
         desired_duration = cleaned_data.get('desired_duration')
+        desired_classroom = cleaned_data.get('desired_classroom')
         offered_allocation = cleaned_data.get('offered_allocation')
         
         # Either specify a specific allocation OR criteria, but not both
         has_specific = bool(desired_allocation)
-        has_criteria = any([desired_day, desired_start_time, desired_duration])
+        has_criteria = any([desired_day, desired_start_time, desired_duration, desired_classroom])
         
         if not has_specific and not has_criteria:
             raise forms.ValidationError(
-                "Please either select a specific allocation you want, or specify your preferences (day/time/duration)."
+                _("Please either select a specific allocation you want, or specify your preferences (day/time/duration).")
             )
         
         if has_specific and has_criteria:
             raise forms.ValidationError(
-                "Please choose either a specific allocation OR specify criteria, not both."
+                _("Please choose either a specific allocation OR specify criteria, not both.")
             )
         
         # Validate that the teacher can trade the offered allocation
@@ -1281,8 +1285,13 @@ class TradeRequestForm(forms.ModelForm):
         if offered_allocation and hasattr(self, '_teacher') and self._teacher:
             if not offered_allocation.teachers.filter(id=self._teacher.id).exists():
                 raise forms.ValidationError(
-                    "You can only trade allocations that you teach."
+                    _("You can only trade allocations that you teach.")
                 )
+            if desired_classroom and not desired_allocation:
+                try:
+                    validate_trade_room(offered_allocation, desired_classroom, desired_start_time)
+                except ValueError as error:
+                    self.add_error('desired_classroom', forms.ValidationError(str(error)))
             
             # Check for existing active trade requests for this allocation
             # Only OPEN and PENDING_APPROVAL are considered blocking statuses
@@ -1302,8 +1311,7 @@ class TradeRequestForm(forms.ModelForm):
                 # Get the first matching request for better error message
                 existing = existing_requests.first()
                 raise forms.ValidationError(
-                    f"You already have an active trade request ({existing.get_status_display()}) "
-                    f"for this time slot. Please cancel or complete it before creating a new one."
+                    _("You already have an active trade request (%(status)s) for this time slot. Please cancel or complete it before creating a new one.") % {'status': existing.get_status_display()}
                 )
             
             # Check for conflicts when specifying time preferences instead of specific allocation
@@ -1321,6 +1329,9 @@ class TradeRequestForm(forms.ModelForm):
 
                 desired_classroom = cleaned_data.get('desired_classroom')
                 timetable = offered_allocation.timetable
+                related_ids = set(timetable.respects.values_list('pk', flat=True))
+                related_ids.update(timetable.respected_by.values_list('pk', flat=True))
+                conflict_timetable_ids = [timetable.pk, *related_ids]
                 if not desired_duration:
                     cleaned_data['desired_duration'] = effective_duration
                 # Calculate requested slot start/end
@@ -1331,7 +1342,7 @@ class TradeRequestForm(forms.ModelForm):
                 min_capacity = max(activity_size - 15, 0) if activity_size is not None else 0
                 # Teacher overlap check
                 teacher_conflicts = Allocation.objects.filter(
-                    timetable=timetable,
+                    timetable_id__in=conflict_timetable_ids,
                     day=desired_day,
                     activityRealization__teachers__in=offered_allocation.activityRealization.teachers.all()
                 ).exclude(id=offered_allocation.id)
@@ -1345,9 +1356,9 @@ class TradeRequestForm(forms.ModelForm):
                         ))
                         break
                 # Classroom overlap check
-                if desired_classroom:
+                if desired_classroom and not (desired_classroom.allow_overlaps or desired_classroom.is_virtual):
                     classroom_conflicts = Allocation.objects.filter(
-                        timetable=timetable,
+                        timetable_id__in=conflict_timetable_ids,
                         day=desired_day,
                         classroom=desired_classroom
                     ).exclude(id=offered_allocation.id)
@@ -1366,7 +1377,7 @@ class TradeRequestForm(forms.ModelForm):
                 if not self._errors:
                     if desired_classroom:
                         any_allocations = Allocation.objects.filter(
-                            timetable=timetable,
+                            timetable_id__in=conflict_timetable_ids,
                             day=desired_day,
                             classroom=desired_classroom
                         ).exclude(id=offered_allocation.id)
@@ -1377,7 +1388,7 @@ class TradeRequestForm(forms.ModelForm):
                             if (req_start < alloc_end and req_end > alloc_start):
                                 overlap_found = True
                                 break
-                        if not overlap_found:
+                        if not overlap_found or desired_classroom.allow_overlaps or desired_classroom.is_virtual:
                             day_str = dict(WEEKDAYS).get(desired_day)
                             classroom_str = f" in {desired_classroom}" if desired_classroom else ""
                             cleaned_data['_slot_is_free'] = True
@@ -1396,8 +1407,12 @@ class TradeRequestForm(forms.ModelForm):
 
                         available_classroom = None
                         for classroom in suitable_classrooms:
+                            try:
+                                validate_trade_room(offered_allocation, classroom, desired_start_time)
+                            except ValueError:
+                                continue
                             any_allocations = Allocation.objects.filter(
-                                timetable=timetable,
+                                timetable_id__in=conflict_timetable_ids,
                                 day=desired_day,
                                 classroom=classroom
                             ).exclude(id=offered_allocation.id)
@@ -1408,7 +1423,7 @@ class TradeRequestForm(forms.ModelForm):
                                 if (req_start < alloc_end and req_end > alloc_start):
                                     overlap_found = True
                                     break
-                            if not overlap_found:
+                            if not overlap_found or classroom.allow_overlaps or classroom.is_virtual:
                                 available_classroom = classroom
                                 break
 
@@ -1440,7 +1455,7 @@ class TradeRequestForm(forms.ModelForm):
                         self.add_error(
                             None,
                             forms.ValidationError(
-                                "This empty slot has already been requested."
+                                _("This empty slot has already been requested.")
                             ),
                         )
             # If day or time or duration not fully specified, can't check conflicts thoroughly
