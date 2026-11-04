@@ -1,0 +1,3 @@
+# Exclude hidden files and directories at the root and at every nested level.
+.*
+**/.*

@@ -3,6 +3,11 @@
   "dockerComposeFile": "../compose-development.yaml",
   "service": "web",
   "workspaceFolder": "/workspace",
+  "forwardPorts": [8000, 8080],
+  "portsAttributes": {
+    "8000": {"label": "Django runserver"},
+    "8080": {"label": "uWSGI development server"}
+  },
 
   "customizations": {
     "vscode": {

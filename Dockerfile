@@ -45,8 +45,7 @@ RUN pip3 install uv --break-system-packages
 
 WORKDIR /home/timetable
 USER timetable
-# When inside urnik repository just copy everything into 
-# the appropriate subfolder.
+# Copy the source; .dockerignore excludes hidden files and directories at every depth.
 COPY --chown=timetable:timetable . urnik/
 COPY --chown=timetable:timetable wait-for-it.sh /
 

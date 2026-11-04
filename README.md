@@ -26,21 +26,37 @@ use Docker.
 ### Using Docker
 
 In `Dockerfile` there are instructions on how to build a Docker image from this
-repository. To run it we recommend running `docker-compose` agains the 
-`docker-compose-development.yml` which runs the database and UWSGI server and sets
+repository. To run it we recommend running `docker compose` against
+`compose-development.yaml`, which runs the database and uWSGI server and sets
 some environmental variables. 
 
 To run it execute
 
-`docker-compose -f docker-compose-development.yml up`
+`docker compose -f compose-development.yaml up --build`
 
 The command will start two docker containers: one running postgresql database 
 and one running uwsgi server serving urnik.
 
-The uwsgi server is by default exposed on the port 8080 on the host and the
-current source code is mouted inside folder `/home/timetable/urnik` inside 
-UWSGI container. The UWSGI is set to restart on code changes to make 
-development easier.
+The uWSGI server listens on port **8080**. The current source code is mounted
+at **`/workspace`**, and both the container working directory and `UWSGI_CHDIR`
+point there. The virtual environment at `/home/timetable/urnik/.venv` is reused
+through `UV_PROJECT_ENVIRONMENT`. The other files at `/home/timetable/urnik`
+are the image's build-time source snapshot, so run development commands from
+`/workspace`. uWSGI reloads Python code changes automatically.
+
+For a separate Django development server, run this from `/workspace`:
+
+```bash
+uv run python3 manage.py runserver 0.0.0.0:8000
+```
+
+That server uses port **8000**, not 8080. The devcontainer configurations forward
+and label both ports. If the container was created before the working-directory
+fix, recreate the web container (or rebuild the devcontainer) to apply it:
+
+```bash
+docker compose -f compose-development.yaml up -d --force-recreate web
+```
 
 Before system is operational the database and superuser must be
 created using standard Django management commands. The easiest way 
@@ -48,5 +64,4 @@ to run management commands in it is to attach to the running docker
 container using command similar to the one bellow.
 
 `docker exec -it ${DOCKER_CONTAINER_ID} /bin/bash`
-
 

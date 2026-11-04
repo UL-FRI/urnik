@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    working_dir: /workspace
     volumes:
       - .:/workspace:Z
     links:
@@ -10,7 +11,9 @@ services:
     environment:
       - DJANGO_SETTINGS_MODULE=urnik_fri.settings_example
       - SECRET_KEY=type_your_secret_key
-      - UWSGI_CHDIR=/home/timetable/urnik
+      # Reuse the image's Linux environment while loading the mounted source.
+      - UV_PROJECT_ENVIRONMENT=/home/timetable/urnik/.venv
+      - UWSGI_CHDIR=/workspace
       - UWSGI_MODULE=urnik_fri.wsgi_example:application
       - UWSGI_MASTER=Tru
       - UWSGI_PIDFILE=/tmp/project-master.pid
