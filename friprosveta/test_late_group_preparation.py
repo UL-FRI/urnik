@@ -7,11 +7,13 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError, connections
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 from django.utils.translation import override
 
 from friprosveta.models import Activity, LectureType, Student, StudentEnrollment, Study, Subject
 from friprosveta.services.late_group_preparation import LateExerciseGroupPreparer
 from friprosveta.services.late_exercise_groups import LateExerciseGroupAssigner
+from friprosveta.services.group_assignment_safety import TimetableOperationBusy
 from timetable.models import (
     ActivityRealization, ActivitySet, Allocation, Classroom, Group, GroupSet, Location, Timetable,
 )
@@ -176,6 +178,65 @@ class LateGroupPreparationTests(LateGroupPreparationFixtures, TestCase):
         self.assertFalse(result.parent_additions)
         self.assertFalse(self.parent.students.exists())
 
+    def test_shared_lecture_parent_is_filled_for_students_enrolled_in_every_linked_course(self):
+        other = Subject.objects.create(name='Other core lecture', code='67890')
+        lecture, _exercise = self.activities(other)
+        lecture.groups.add(self.parent)
+        self.enroll(self.late, subject=other)
+        preview = self.preparer(subjects=[self.subject.code]).run()
+        self.assertEqual([(item.group_id, item.students) for item in preview.parent_additions],
+                         [(self.parent.pk, [self.late.pk])])
+        self.assertFalse(self.parent.students.filter(pk=self.late.pk).exists())
+        applied = self.preparer(subjects=[self.subject.code]).run(apply=True)
+        self.assertEqual(applied.parent_sizes[self.parent.pk], 2)
+        self.assertTrue(self.parent.students.filter(pk=self.late.pk).exists())
+        self.assertFalse(self.preparer(subjects=[self.subject.code]).run().parent_additions)
+
+    def test_shared_parent_does_not_add_a_second_alternative_lecture(self):
+        other_subject = Subject.objects.create(name='Other core lecture', code='67890')
+        lecture, _exercise = self.activities(other_subject)
+        lecture.groups.add(self.parent)
+        self.enroll(self.late, subject=other_subject)
+        alternative = Group.objects.create(
+            groupset=self.groupset, name='Alternative lecture group', short_name='1_BUN-RI_OTHER', size=1,
+        )
+        alternative.students.add(self.late)
+        lecture.groups.add(alternative)
+        first = ActivityRealization.objects.create(activity=lecture)
+        first.groups.add(alternative)
+        second = ActivityRealization.objects.create(activity=lecture)
+        second.groups.add(self.parent)
+        for realization, day in ((first, 'TUE'), (second, 'WED')):
+            Allocation.objects.create(
+                timetable=self.timetable, activityRealization=realization,
+                classroom=self.room, day=day, start='08:00',
+            )
+
+        plan = self.preparer(subjects=[self.subject.code]).run(apply=True)
+        self.assertFalse(self.parent.students.filter(pk=self.late.pk).exists())
+        self.assertTrue(any('another section' in row['reason'] for row in plan.warnings))
+        self.timetable.public = True
+        self.timetable.save(update_fields=['public'])
+        response = self.client.get(
+            reverse('allocations', kwargs={'timetable_slug': self.timetable.slug}),
+            {'student': self.late.studentId},
+            HTTP_USER_AGENT='Mozilla/5.0',
+        )
+        self.assertEqual(response.status_code, 200)
+        shown = {item.object.activityRealization_id
+                 for _day, allocations in response.context['allocations_by_day'] for item in allocations}
+        self.assertIn(first.pk, shown)
+        self.assertNotIn(second.pk, shown)
+
+    def test_shared_lecture_parent_is_not_filled_for_one_course_only(self):
+        other = Subject.objects.create(name='Unrelated lecture', code='67890')
+        lecture, _exercise = self.activities(other)
+        lecture.groups.add(self.parent)
+        prepared = self.preparer(subjects=[self.subject.code]).run(apply=True)
+        self.assertEqual(len(prepared.new_groups), 1)
+        self.assertFalse(prepared.parent_additions)
+        self.assertFalse(self.parent.students.filter(pk=self.late.pk).exists())
+
     def test_shared_unplaced_group_is_not_filled(self):
         other = Subject.objects.create(name='Other', short_name='OTHER', code='67890')
         _lecture, exercise = self.activities(other)
@@ -252,6 +313,72 @@ class LateGroupPreparationTests(LateGroupPreparationFixtures, TestCase):
         self.assertFalse(result.new_groups)
         self.assertEqual(len(result.skipped), 1)
         self.assertIn('follows', result.skipped[0]['reason'])
+
+    def test_pad_exercise_descendants_are_not_used_as_preparation_groups(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        pad_student = self.student('TST00003', study=pad)
+        pad_parent = Group.objects.create(
+            name='PAD', short_name='12345_PAD', groupset=self.groupset, size=1,
+        )
+        pad_group = Group.objects.create(
+            name='PAD lab', short_name='12345_PAD_LV_01', parent=pad_parent,
+            groupset=self.groupset, size=2,
+        )
+        pad_group.students.add(pad_student)
+        self.exercise.groups.add(pad_group)
+        result = self.preparer().run(apply=True)
+        self.assertEqual(len(result.new_groups), 1)
+        self.assertFalse(pad_group.students.filter(pk=self.late.pk).exists())
+        self.assertFalse(any(item['group'] == pad_group.pk for item in result.warnings))
+
+    def test_regular_enrollment_with_old_pad_membership_gets_a_real_exercise_group(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        pad_student = self.student('TST00003', study=pad)
+        pad_parent = Group.objects.create(name='PAD', short_name='12345_PAD',
+                                          groupset=self.groupset, size=2)
+        pad_group = Group.objects.create(name='Old PAD lab', short_name='12345_PAD_LV_01',
+                                         groupset=self.groupset, parent=pad_parent, size=2)
+        pad_parent.students.add(self.late, pad_student)
+        pad_group.students.add(self.late, pad_student)
+        self.exercise.groups.add(pad_group)
+        self.lecture.groups.add(pad_parent)
+        original_allocations = list(Allocation.objects.order_by('pk').values())
+        original_enrollments = list(StudentEnrollment.objects.order_by('pk').values())
+        original_memberships = set(Student.groups.through.objects.values_list('student_id', 'group_id'))
+        self.assertEqual(LateExerciseGroupAssigner(self.timetable).run().missing_group_memberships, 1)
+        preview = self.preparer().run()
+        self.assertEqual(preview.missing_memberships, 1)
+        self.assertEqual([group.students for group in preview.new_groups], [[self.late.pk]])
+        applied = self.preparer().run(apply=True)
+        group = Group.objects.get(pk=applied.new_groups[0].group_id)
+        self.assertEqual(group.parent_id, self.parent.pk)
+        self.assertEqual(list(group.students.all()), [self.late])
+        self.assertTrue(self.parent.students.filter(pk=self.late.pk).exists())
+        self.assertEqual(set(pad_group.students.all()), {self.late, pad_student})
+        self.assertTrue(original_memberships <= set(Student.groups.through.objects.values_list('student_id', 'group_id')))
+        self.assertEqual(list(Allocation.objects.order_by('pk').values()), original_allocations)
+        self.assertEqual(list(StudentEnrollment.objects.order_by('pk').values()), original_enrollments)
+        self.assertFalse(self.preparer().run().prepared_memberships)
+        self.assertEqual(LateExerciseGroupAssigner(self.timetable).run().missing_group_memberships, 0)
+
+    def test_pad_membership_on_unallocated_realization_does_not_hide_regular_enrollment(self):
+        pad_group = Group.objects.create(name='Direct old PAD lab', short_name='12345_PAD_LV_02',
+                                         groupset=self.groupset, size=1)
+        pad_group.students.add(self.late)
+        waiting = ActivityRealization.objects.create(activity=self.exercise)
+        waiting.groups.add(pad_group)
+        result = self.preparer().run(apply=True)
+        self.assertEqual([group.students for group in result.new_groups], [[self.late.pk]])
+        self.assertTrue(waiting.groups.filter(pk=pad_group.pk).exists())
+        self.assertTrue(pad_group.students.filter(pk=self.late.pk).exists())
+
+    def test_assignment_diagnostic_counts_direct_realization_memberships(self):
+        self.exercise.groups.remove(self.group)
+        assigner = LateExerciseGroupAssigner(self.timetable)
+        result = assigner.run()
+        self.assertEqual(result.missing_group_memberships, 1)
+        self.assertEqual(assigner.uncovered_enrollments, {(self.late.pk, self.exercise.pk)})
+        self.assertTrue(self.realization.groups.filter(pk=self.group.pk).exists())
 
     def test_exchange_membership_attached_only_to_lecture_realization_is_preserved(self):
         exchange = Group.objects.create(
@@ -411,6 +538,8 @@ class LateGroupPreparationConcurrencyTests(LateGroupPreparationFixtures, Transac
                 barrier.wait(timeout=5)
                 result = self.preparer().run(apply=True)
                 outcomes.append(result.prepared_memberships)
+            except TimetableOperationBusy:
+                outcomes.append('retry')
             except DatabaseError as error:
                 code = getattr(error.__cause__, 'pgcode', None) or getattr(error.__cause__, 'sqlstate', None)
                 if code not in ('40001', '40P01'):

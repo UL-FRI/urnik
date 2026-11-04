@@ -363,6 +363,52 @@ class StudentRedistributionTests(TestCase):
         ])
         self.assertFalse(realization.groups.filter(pk=late.pk).exists())
 
+    def test_pad_exercise_descendants_are_not_placed_or_counted_as_missing(self):
+        pad_study = Study.objects.create(short_name="PAD", name="PAD")
+        for kind in ("LV", "AV"):
+            activity = self.subject("PAD_" + kind, students=[self.first], activity_type=kind)
+            ordinary = self.group(kind, self.first)
+            realization, _ = self.place(activity, ordinary, "MON", "08:00")
+            parent = Group.objects.create(
+                groupset=self.groupset, short_name=f"PAD_{kind}_PAD", name="PAD", size=1,
+            )
+            placeholder = Group.objects.create(
+                groupset=self.groupset, parent=parent,
+                short_name=f"PAD_{kind}_PAD_{kind}_01", name="PAD exercises", size=1,
+            )
+            placeholder.students.add(self.second)
+            StudentEnrollment.objects.create(
+                groupset=self.groupset, student=self.second, subject=activity.subject,
+                study=pad_study, classyear=8, enrollment_type=5,
+            )
+            activity.groups.add(placeholder)
+
+            result = LateExerciseGroupAssigner(self.timetable).run(apply=True)
+            self.assertNotIn((activity.pk, placeholder.pk), result.missing)
+            self.assertEqual(result.excluded_pad_groups, 1 if kind == "LV" else 2)
+            self.assertFalse(realization.groups.filter(pk=placeholder.pk).exists())
+
+    def test_regular_named_group_containing_pad_student_is_not_placed(self):
+        activity = self.subject("PAD_MEMBER", students=[self.first])
+        existing = self.group("01", self.first)
+        realization, _ = self.place(activity, existing, "MON", "08:00")
+        late = self.group("02", self.second)
+        activity.groups.add(late)
+        pad_study = Study.objects.create(short_name="PAD", name="PAD")
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=self.second, subject=activity.subject,
+            study=pad_study, classyear=8, enrollment_type=5,
+        )
+
+        result = LateExerciseGroupAssigner(self.timetable).run(apply=True)
+        self.assertEqual(result.placements, [])
+        self.assertEqual(result.skipped[0][1], late.pk)
+        self.assertIn("PAD", result.skipped[0][2])
+        self.assertFalse(realization.groups.filter(pk=late.pk).exists())
+        redistributor = StudentRedistributor(self.timetable)
+        redistributor._load()
+        self.assertFalse(redistributor._eligible_group(late.pk, activity.pk, activity.subject_id))
+
     def test_late_group_strict_mode_keeps_unavoidable_clash_unassigned(self):
         activity = self.subject("COLLIDES", students=[self.first, self.second])
         existing = self.group("01", self.first)
@@ -376,7 +422,8 @@ class StudentRedistributionTests(TestCase):
         self.assertEqual(strict.newly_affected_students, 0)
         self.assertFalse(realization.groups.filter(pk=late.pk).exists())
 
-        normal = LateExerciseGroupAssigner(self.timetable).run()
+        self.assertFalse(LateExerciseGroupAssigner(self.timetable).run().placements)
+        normal = LateExerciseGroupAssigner(self.timetable, accept_clashes=True).run()
         self.assertEqual(normal.placements, [(late.pk, realization.pk, None)])
         self.assertEqual(normal.newly_affected_students, 1)
         self.assertFalse(realization.groups.filter(pk=late.pk).exists())
@@ -1027,7 +1074,7 @@ class StudentRedistributionTests(TestCase):
         short_group.students.add(third)
         self.place(short, short_group, "TUE", "08:00")
 
-        result = LateExerciseGroupAssigner(self.timetable).run(apply=True)
+        result = LateExerciseGroupAssigner(self.timetable, accept_clashes=True).run(apply=True)
         self.assertEqual(result.placements, [(late.pk, target.pk, None)])
 
 

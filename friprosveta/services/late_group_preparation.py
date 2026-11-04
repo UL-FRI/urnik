@@ -10,6 +10,8 @@ from django.utils.translation import gettext as _
 
 from friprosveta.models import Activity, Student, StudentEnrollment
 from friprosveta.services.group_assignment_safety import locked_timetable
+from friprosveta.services.pad_groups import is_pad_group_name
+from friprosveta.services.lecture_memberships import LectureMembershipPreparer
 from timetable.models import Activity as BaseActivity, ActivityRealization, Allocation, Group, Timetable
 
 
@@ -168,13 +170,44 @@ class LateExerciseGroupPreparer:
 
     @staticmethod
     def _ordinary(group):
-        return not group['short_name'].startswith('EX') and not group['short_name'].endswith('_PAD')
+        return not group['short_name'].startswith('EX') and not is_pad_group_name(group['short_name'])
 
     def _student_order(self, students):
         return sorted(students, key=lambda sid: (self.students.get(sid, ''), sid))
 
+    def _new_groups(self, result, aid, parent_id, students, used_names):
+        activity = self.activities[aid]
+        kind = activity['type']
+        parent = self.groups[parent_id]
+        remaining = self._student_order(students)
+        suffix_code = re.sub(r'[^0-9A-Za-z-]', '-', activity['subject__code'])
+        index = 1
+        while remaining:
+            batch, remaining = remaining[:self.sizes[kind]], remaining[self.sizes[kind]:]
+            while True:
+                suffix = '_{}_{}_{}'.format(kind, suffix_code, str(index).zfill(2))
+                short_name = parent['short_name'][:64 - len(suffix)] + suffix
+                index += 1
+                if short_name not in used_names:
+                    break
+            used_names.add(short_name)
+            result.new_groups.append(NewExerciseGroup(
+                activity_id=aid, subject_code=activity['subject__code'], parent_id=parent_id,
+                name=_('{}, {} {}, late group {}').format(parent['name'][:180], kind, activity['subject__code'], index - 1)[:255],
+                short_name=short_name, size=len(batch), students=batch,
+            ))
+
     def _plan(self):
         result = LateGroupPreparationResult()
+        self.lecture_planner = LectureMembershipPreparer(self.timetable)
+        self.lecture_planner._load()
+        world = self.lecture_planner.world
+        attending = defaultdict(set)
+        for sid, allocations in world.attendance.items():
+            for alloc in allocations:
+                row = world.allocations[alloc]
+                if row['timetable'] == self.timetable.pk:
+                    attending[row['activity']].add(sid)
         used_names = {group['short_name'] for group in self.groups.values()
                       if group['groupset_id'] == self.timetable.groupset_id}
         pools = defaultdict(list)
@@ -186,7 +219,22 @@ class LateExerciseGroupPreparer:
             relevant_groups = set(self.activity_groups[aid])
             relevant_groups.update(gid for gid, rids in self.group_realizations.items()
                                    if any(self.realization_activity[rid] == aid for rid in rids))
-            covered = set().union(*(self.members[gid] for gid in relevant_groups))
+            # Studis can change a former PAD student to regular enrollment.
+            # Retained PAD memberships do not provide exercise coverage.
+            covered = set()
+            partial_origins = defaultdict(set)
+            for gid in relevant_groups:
+                if is_pad_group_name(self.groups[gid]['short_name']):
+                    continue
+                members = self.members[gid]
+                # Partial completion leaves original shared memberships intact.
+                # Isolate the remaining students into an additional unplaced
+                # group so a later authorized cycle can receive them safely.
+                mixed = members & attending[aid] and members - attending[aid] - self.followers
+                covered.update(members & attending[aid] if mixed else members)
+                if mixed:
+                    for sid in members - attending[aid] - self.followers:
+                        partial_origins[sid].add(gid)
             for gid in sorted(relevant_groups):
                 group = self.groups[gid]
                 if not self._ordinary(group) or not self.members[gid]:
@@ -211,6 +259,7 @@ class LateExerciseGroupPreparer:
                 ):
                     exchange.update(self.members[gid])
             missing_by_cohort = defaultdict(list)
+            partial_by_parent = defaultdict(list)
             for sid, cohorts in sorted(self.enrollments[subject_id].items()):
                 if sid in covered:
                     result.already_grouped += 1
@@ -229,10 +278,26 @@ class LateExerciseGroupPreparer:
                     cohort = next(iter(cohorts))
                     if cohort[0] <= 0 or not cohort[1]:
                         reason = _('missing study/year cohort')
+                    elif partial_origins[sid]:
+                        origins = partial_origins[sid]
+                        if len(origins) != 1:
+                            reason = _('multiple existing exercise lineages require review')
+                        else:
+                            parent_id = next(iter(origins))
+                            parent = self.groups[parent_id]
+                            if (parent['groupset_id'] != self.timetable.groupset_id or
+                                    not self._ordinary(parent) or self._cohort(parent) != cohort):
+                                reason = _('existing exercise lineage does not match current enrollment')
+                            else:
+                                partial_by_parent[parent_id].append(sid)
                     else:
                         missing_by_cohort[cohort].append(sid)
                 if reason:
                     result.skipped.append({'activity': aid, 'student': sid, 'reason': reason})
+            for parent_id, students in sorted(partial_by_parent.items()):
+                # Inherit the original exercise group's rules, including tags
+                # and availability, rather than bypassing them via its parent.
+                self._new_groups(result, aid, parent_id, students, used_names)
             parents = defaultdict(list)
             for lecture_id, lecture in self.activities.items():
                 if lecture['type'] == 'P' and lecture['subject_id'] == subject_id:
@@ -264,23 +329,7 @@ class LateExerciseGroupPreparer:
                     additions, remaining = remaining[:spare], remaining[spare:]
                     if additions:
                         result.additions.append(MembershipAddition(aid, gid, additions))
-                parent = self.groups[parent_id]
-                index = 1
-                suffix_code = re.sub(r'[^0-9A-Za-z-]', '-', activity['subject__code'])
-                while remaining:
-                    batch, remaining = remaining[:self.sizes[kind]], remaining[self.sizes[kind]:]
-                    while True:
-                        suffix = '_{}_{}_{}'.format(kind, suffix_code, str(index).zfill(2))
-                        short_name = parent['short_name'][:64 - len(suffix)] + suffix
-                        index += 1
-                        if short_name not in used_names:
-                            break
-                    used_names.add(short_name)
-                    result.new_groups.append(NewExerciseGroup(
-                        activity_id=aid, subject_code=activity['subject__code'], parent_id=parent_id,
-                        name=_('{}, {} {}, late group {}').format(parent['name'][:180], kind, activity['subject__code'], index - 1)[:255],
-                        short_name=short_name, size=len(batch), students=batch,
-                    ))
+                self._new_groups(result, aid, parent_id, remaining, used_names)
             if (any(group.activity_id == aid for group in result.new_groups) or
                     any(addition.activity_id == aid for addition in result.additions)) and aid not in self.scheduled_aids:
                 result.unscheduled_activities.append(aid)
@@ -310,26 +359,49 @@ class LateExerciseGroupPreparer:
         for group in result.new_groups:
             planned[(self.activities[group.activity_id]['subject_id'], group.parent_id)].update(group.students)
 
+        parents_to_add = defaultdict(set)
+        parent_lectures = {}
         for (subject_id, parent_id), student_ids in sorted(planned.items()):
             parent = self.groups.get(parent_id)
             if parent is None or parent['groupset_id'] != self.timetable.groupset_id or not self._ordinary(parent):
                 continue
-            lecture_ids = {aid for aid in self.group_activities[parent_id]
-                           if aid in self.activities and self.activities[aid]['type'] == 'P'
-                           and self.activities[aid]['subject_id'] == subject_id}
-            if len(lecture_ids) != 1 or self.group_activities[parent_id] != lecture_ids or any(
-                    self.realization_activity[rid] not in lecture_ids
-                    for rid in self.group_realizations[parent_id]):
+            # Core curricula deliberately reuse one parent on several lectures.
+            # Adding a member there changes attendance on *every* linked course,
+            # so require a matching enrollment/cohort on every one of them.
+            lecture_ids = self.group_activities[parent_id]
+            if not lecture_ids or any(aid not in self.activities or self.activities[aid]['type'] != 'P'
+                                      for aid in lecture_ids):
+                continue
+            linked_subjects = {self.activities[aid]['subject_id'] for aid in lecture_ids}
+            if (subject_id not in linked_subjects or None in linked_subjects or
+                    any(self.realization_activity[rid] not in lecture_ids
+                        for rid in self.group_realizations[parent_id])):
                 continue
             cohort = self._cohort(parent)
             if cohort is None:
                 continue
             eligible = {sid for sid in student_ids - self.followers
-                        if self.enrollments[subject_id].get(sid) == {cohort}}
-            missing = self._student_order(eligible - self.members[parent_id])
+                        if all(self.enrollments[linked_subject].get(sid) == {cohort}
+                               for linked_subject in linked_subjects)}
+            parents_to_add[parent_id].update(eligible)
+            parent_lectures[parent_id] = min(lecture_ids)
+
+        lectures = self.lecture_planner
+        attendance = defaultdict(set, {sid: set(ids) for sid, ids in lectures.world.attendance.items()})
+        for parent_id, students in sorted(parents_to_add.items()):
+            parent = self.groups[parent_id]
+            missing = []
+            for sid in self._student_order(students - self.members[parent_id]):
+                additions, _clashes, error = lectures.membership_effect(parent_id, sid, self._cohort(parent), attendance)
+                if error:
+                    result.warnings.append({'activity': parent_lectures[parent_id], 'group': parent_id,
+                                            'student': sid, 'reason': error})
+                    continue
+                missing.append(sid)
+                attendance[sid].update(additions)
             if not missing:
                 continue
-            result.parent_additions.append(MembershipAddition(next(iter(lecture_ids)), parent_id, missing))
+            result.parent_additions.append(MembershipAddition(parent_lectures[parent_id], parent_id, missing))
             result.parent_sizes[parent_id] = max(parent['size'] or 0, len(self.members[parent_id]) + len(missing))
 
     def _apply(self, result, original):

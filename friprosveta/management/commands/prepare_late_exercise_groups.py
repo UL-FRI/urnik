@@ -69,4 +69,5 @@ class Command(BaseCommand):
             for item in result.skipped:
                 self.stdout.write(_('Activity {}, student {}: {}.').format(item['activity'], item['student'], item['reason']))
             for item in result.warnings:
-                self.stdout.write(_('Activity {}, group {}: {}.').format(item['activity'], item['group'], item['reason']))
+                student = ' student #{}'.format(item['student']) if 'student' in item else ''
+                self.stdout.write(_('Activity {}, group {}{}: {}.').format(item['activity'], item['group'], student, item['reason']))

@@ -14,8 +14,10 @@ from ortools.sat.python import cp_model
 from friprosveta.models import Student, StudentEnrollment
 from friprosveta.services.group_assignment_safety import (
     EffectiveSectionCapacity, GroupAssignmentAvailability, assignment_signature,
-    foreign_realization_allocations, locked_timetable,
+    attendance_overlap, foreign_realization_allocations, locked_timetable,
+    optional_tutoring_realizations, student_clash_pairs,
 )
+from friprosveta.services.pad_groups import is_pad_group_name
 from timetable.models import Activity, ActivityRealization, Allocation, Group, Timetable
 
 
@@ -26,10 +28,12 @@ class LateGroupResult:
     skipped: list[tuple[int, int, str]] = field(default_factory=list)
     restored_students: int = 0
     newly_affected_students: int = 0
+    new_clashes: list = field(default_factory=list)
     missing_with_members: int = 0
     unscheduled_exercise_groups: int = 0
     students_without_exercise_group: int = 0
     missing_group_memberships: int = 0
+    excluded_pad_groups: int = 0
     occupied_invalid_size_groups: list[tuple[int, int, int, int | None]] = field(default_factory=list)
     coverage_statuses: Counter = field(default_factory=Counter)
     refinement_statuses: Counter = field(default_factory=Counter)
@@ -38,16 +42,19 @@ class LateGroupResult:
 
 
 class LateExerciseGroupAssigner:
-    def __init__(self, timetable, *, time_limit=5, same_cohort_only=False, only_clash_free=False):
+    def __init__(self, timetable, *, time_limit=5, same_cohort_only=False, only_clash_free=True, accept_clashes=False):
         self.timetable = timetable
         self.time_limit = time_limit
         self.same_cohort_only = same_cohort_only
-        self.only_clash_free = only_clash_free
+        self.only_clash_free = only_clash_free and not accept_clashes
+        self.accept_clashes = accept_clashes
 
     def run(self, *, apply=False):
         if apply:
             with locked_timetable(self.timetable):
                 result = self._plan()
+                if result.new_clashes and not self.accept_clashes:
+                    raise ValueError(_('New student clashes require explicit --accept-clashes.'))
                 expected = self._signature()
                 self._load()
                 if self._signature() != self._original_signature:
@@ -62,9 +69,7 @@ class LateExerciseGroupAssigner:
 
     @staticmethod
     def _overlap(a, b):
-        if a["id"] == b["id"] or a["day"] != b["day"]:
-            return 0
-        return max(0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
+        return attendance_overlap(a, b)
 
     @staticmethod
     def _cohort(group):
@@ -128,8 +133,10 @@ class LateExerciseGroupAssigner:
         ).values(
             "pk", "timetable_id", "day", "start", "classroom_id", "classroom__capacity",
             "activityRealization_id", "activityRealization__activity_id",
-            "activityRealization__activity__duration", "activityRealization__activity__type",
+             "activityRealization__activity__duration", "activityRealization__activity__type",
+             "activityRealization__intended_size",
         ))
+        optional_tutoring = optional_tutoring_realizations(row['activityRealization_id'] for row in allocation_rows)
         self.resource_capacity = EffectiveSectionCapacity(
             {row["activityRealization__activity_id"] for row in allocation_rows},
             {row["classroom_id"] for row in allocation_rows if row["classroom_id"] is not None},
@@ -144,13 +151,17 @@ class LateExerciseGroupAssigner:
                 "realization": row["activityRealization_id"],
                 "activity": row["activityRealization__activity_id"],
                 "type": row["activityRealization__activity__type"],
+                'optional_exercise_tutoring': row['activityRealization_id'] in optional_tutoring,
                 "classroom": row["classroom_id"],
                 "seat_capacity": row["classroom__capacity"],
+                "intended_size": row['activityRealization__intended_size'],
                 "capacity": self.resource_capacity.capacity(
                     row["activityRealization__activity_id"], row["classroom_id"],
                     row["classroom__capacity"],
                 ),
             }
+            if allocation['type'] in ('LV', 'AV', 'LAB') and allocation['capacity'] is not None and allocation['intended_size'] > 0:
+                allocation['capacity'] = min(allocation['capacity'], allocation['intended_size'])
             self.allocations[row["pk"]] = allocation
             if row["timetable_id"] == tt.pk and allocation["activity"] in self.activities:
                 if allocation["realization"] in self.scheduled[allocation["activity"]]:
@@ -203,6 +214,17 @@ class LateExerciseGroupAssigner:
         self.enrolled = set(StudentEnrollment.objects.filter(
             groupset=tt.groupset
         ).values_list("student_id", "subject_id"))
+        self.pad_enrolled = set(StudentEnrollment.objects.filter(
+            groupset=tt.groupset, study__short_name="PAD"
+        ).values_list("student_id", "subject_id"))
+        exercise_members = defaultdict(set)
+        for aid in self.activities:
+            linked_groups = self.activity_groups[aid] | {
+                gid for rid in self.realizations[aid] for gid in self.realization_groups[rid]
+            }
+            for gid in linked_groups:
+                if not is_pad_group_name(self.group_details[gid]['short_name']):
+                    exercise_members[aid].update(self.members[gid])
         self.uncovered_enrollments = set()
         for sid, subject_id in set(StudentEnrollment.objects.filter(
             groupset=tt.groupset
@@ -210,7 +232,7 @@ class LateExerciseGroupAssigner:
             if sid in followers:
                 continue
             for aid in activities_by_subject[subject_id]:
-                if not any(sid in self.members[gid] for gid in self.activity_groups[aid]):
+                if sid not in exercise_members[aid]:
                     self.uncovered_enrollments.add((sid, aid))
 
     def _signature(self):
@@ -228,6 +250,7 @@ class LateExerciseGroupAssigner:
             tuple(sorted(self.allocated_realizations)),
             self.foreign_allocations,
             self.resource_capacity.signature,
+            tuple(sorted(self.pad_enrolled)),
         )
 
     def _candidate_realizations(self, activity_id, gid):
@@ -260,7 +283,7 @@ class LateExerciseGroupAssigner:
         if not scheduled:
             result.unscheduled_exercise_groups += sum(
                 ((self.groups[gid]["size"] or 0) > 0 or bool(self.members[gid]))
-                and not self.groups[gid]["short_name"].endswith("_PAD")
+                and not is_pad_group_name(self.groups[gid]["short_name"])
                 and not self.groups[gid]["short_name"].startswith("EX")
                 for gid in self.activity_groups[aid]
             )
@@ -269,7 +292,7 @@ class LateExerciseGroupAssigner:
         missing = []
         for gid in sorted(self.activity_groups[aid]):
             group = self.groups[gid]
-            if group["short_name"].startswith("EX") or group["short_name"].endswith("_PAD"):
+            if group["short_name"].startswith("EX") or is_pad_group_name(group["short_name"]):
                 continue
             sources = [rid for rid in self.realizations[aid] if gid in self.realization_groups[rid]]
             if any(rid in scheduled for rid in sources):
@@ -288,6 +311,9 @@ class LateExerciseGroupAssigner:
                 result.skipped.append((aid, gid, _("ambiguous: assigned to multiple unallocated realizations")))
                 continue
             subject_id = self.subject_by_activity.get(aid)
+            if any((sid, subject_id) in self.pad_enrolled for sid in self.members[gid]):
+                result.skipped.append((aid, gid, _("group contains PAD students who do not attend exercises")))
+                continue
             if subject_id is None or any(
                 (sid, subject_id) not in self.enrolled for sid in self.members[gid]
             ):
@@ -465,6 +491,7 @@ class LateExerciseGroupAssigner:
         }
         self._before_affected = before_affected
         self._before_attendance = before_attendance
+        self._before_pairs = student_clash_pairs(self.allocations, self.attendance)
         self._original_loads = {
             rid: self._realization_loads(rid)
             for allocations in self.scheduled.values() for rid in allocations
@@ -473,8 +500,12 @@ class LateExerciseGroupAssigner:
         for aid in sorted(self.activities):
             for gid in sorted(self.activity_groups[aid]):
                 group = self.groups[gid]
+                if (is_pad_group_name(group["short_name"])
+                    and ((group["size"] or 0) > 0 or self.members[gid])
+                    and not any(gid in self.realization_groups[rid] for rid in self.scheduled[aid])):
+                    result.excluded_pad_groups += 1
                 if (group["size"] or 0) > 0 or not self.members[gid] or (
-                    group["short_name"].startswith("EX") or group["short_name"].endswith("_PAD")
+                    group["short_name"].startswith("EX") or is_pad_group_name(group["short_name"])
                 ):
                     continue
                 if not any(
@@ -492,6 +523,11 @@ class LateExerciseGroupAssigner:
             self._solve_activity(aid, result)
         after_affected = self._affected()
         result.newly_affected_students = len(after_affected - before_affected)
+        pairs = student_clash_pairs(self.allocations, self.attendance)
+        result.new_clashes = [dict(student=sid, first=first, second=second, minutes=pairs[(sid, first, second)])
+                              for sid, first, second in sorted(pairs.keys() - self._before_pairs.keys())]
+        if self.only_clash_free and result.new_clashes:
+            raise ValueError(_("Clash-free placement would introduce student clashes; no groups were changed."))
         result.restored_students = len({
             sid for sid, ids in self.attendance.items()
             if ids - before_attendance.get(sid, set())
@@ -505,9 +541,14 @@ class LateExerciseGroupAssigner:
         followers = self.followers_by_realization[rid]
         planned = sum(max(self.group_details[gid]["size"] or 0, len(self.members[gid]))
                       for gid in groups)
-        return planned + len(followers - members), len(members | followers)
+        return planned + len(followers - members), len((members - self.followers) | followers)
 
     def _validate_applied_plan(self, result):
+        pairs = student_clash_pairs(self.allocations, self.attendance)
+        new_pairs = pairs.keys() - self._before_pairs.keys()
+        if new_pairs != {(row['student'], row['first'], row['second']) for row in result.new_clashes} or (
+                self.only_clash_free and new_pairs):
+            raise ValueError(_('Unexpected student clash pairs during assignment; rolled back.'))
         for gid, rid, old_rid in result.placements:
             if gid not in self.realization_groups[rid] or (
                 old_rid is not None and gid in self.realization_groups[old_rid]

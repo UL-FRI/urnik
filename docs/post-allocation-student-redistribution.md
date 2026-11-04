@@ -1,5 +1,10 @@
 # Reduce student timetable overlaps without moving allocations
 
+For the ordered end-to-end workflow, use
+[`maintain_published_timetable`](published-timetable-maintenance.md). It completes
+lecture memberships (including PAD) before scheduling exercises and retries
+coverage after redistribution.
+
 Use `redistribute_students` after student enrollments and groups have been filled
 and the timetable has been allocated. The command **does not change allocation
 times, rooms, activity definitions, or enrollments**.
@@ -8,6 +13,12 @@ If groups are missing from scheduled exercise cycles, run the preview/apply
 workflow in `docs/late-exercise-group-assignment.md` **before** redistributing
 students. Otherwise the optimizer cannot consider those students' missing
 classes.
+
+After whole-group assignment and cycle placement, run
+`balance_exercise_groups <timetable> --all-subjects` (preview, then `--apply`).
+This completes student-level coverage and balances the scheduled LV/AV cycles
+where possible. Redistribution optimizes existing attendance; it does not
+replace that timetable-wide balancing pass.
 
 If newly enrolled students do not fit the existing exercise groups, first use
 `prepare_late_exercise_groups` to add and fill only the missing course/cohort
@@ -52,7 +63,8 @@ Safety rules:
 - Assignments are only considered for students enrolled in the corresponding
   subject; students with explicit `follows` are left alone. The before/after
   count respects `follows` taking precedence over group membership.
-- PAD and exchange groups, unscheduled or ambiguous group assignments, and
+- PAD and exchange groups (including `<code>_PAD_LV_...` and
+  `<code>_PAD_AV_...` descendants), unscheduled or ambiguous group assignments, and
   groups without a positive declared size are not moved.
 - Individual group headcounts cannot exceed their declared sizes (or their
   existing headcount when already overfull).
@@ -61,7 +73,8 @@ Safety rules:
   attending via explicit `follows`. The `--max-extra-students` limit is based
   on the load at the **start of the entire run** and does not reset between
   cohorts or passes. Use `--max-extra-students=0` to require no load increase.
-  An already overloaded section is not made more overloaded.
+  Positive intended section sizes also bound available capacity. An already
+  overloaded section is not made more overloaded.
 - The room's effective capacity also reflects any `NRequirementsPerStudent`
   constraints and its `ClassroomNResources` stock, not just seat count; missing
   required resources provide zero additional capacity. These inputs are
@@ -73,10 +86,11 @@ Safety rules:
 - Candidate placements obey each group's own and inherited `CANT`/`HATE` time
   restrictions, inherited tag restrictions, and group reservations from
   respected timetables, including private timetables.
-- By default a student with no clash on their full timetable cannot gain one;
-  the result reports both resolved and newly affected students.
-  `--allow-new-clashes` allows individual newly affected students if the pool
-  still reduces the total number affected.
+- By default **no new student/allocation clash pair** may be introduced,
+  including for students who already have other clashes. The result reports
+  resolved students, newly affected students and the exact new pairs.
+  `--allow-new-clashes` explicitly accepts those reported new pairs while the
+  optimizer still requires an overall improvement.
 - Apply uses a serializable PostgreSQL transaction. Before writing and before
   commit it verifies relevant enrollments, memberships, realization-group
   links, allocation placements/capacities and availability restrictions
@@ -89,7 +103,7 @@ Use `--details` for group/realization and student/group database IDs, and
 re-optimization rounds. A solver timeout can yield a feasible but suboptimal
 plan; the preview reports solver statuses.
 
-## Example preview
+## Historical example preview (before pair-level clash protection)
 
 A read-only dry-run against the **available local database snapshot** for
 `fri-2026_2027-zimski`, using `--time-limit=1` and default safety settings,

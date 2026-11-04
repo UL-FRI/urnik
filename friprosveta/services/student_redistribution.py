@@ -14,8 +14,10 @@ from ortools.sat.python import cp_model
 from friprosveta.models import Student, StudentEnrollment
 from friprosveta.services.group_assignment_safety import (
     EffectiveSectionCapacity, GroupAssignmentAvailability, assignment_signature,
-    foreign_realization_allocations, locked_timetable,
+    attendance_overlap, foreign_realization_allocations, locked_timetable,
+    optional_tutoring_realizations, student_clash_pairs,
 )
+from friprosveta.services.pad_groups import is_pad_group_name
 from timetable.models import Activity, ActivityRealization, Allocation, Group, Timetable
 
 
@@ -29,6 +31,7 @@ class RedistributionResult:
     pools_improved: int = 0
     resolved_students: int = 0
     newly_affected_students: int = 0
+    new_clashes: list = field(default_factory=list)
     status_counts: Counter = field(default_factory=Counter)
 
 
@@ -58,9 +61,7 @@ class StudentRedistributor:
 
     @staticmethod
     def _overlap_minutes(a, b):
-        if a["day"] != b["day"] or a["id"] == b["id"]:
-            return 0
-        return max(0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
+        return attendance_overlap(a, b)
 
     def _load(self):
         tt = Timetable.objects.get(pk=self.timetable.pk)
@@ -83,9 +84,11 @@ class StudentRedistributor:
             "classroom__capacity", "activityRealization_id",
             "activityRealization__activity_id", "activityRealization__activity__duration",
             "activityRealization__activity__type",
+            "activityRealization__intended_size",
             "activityRealization__activity__activity__subject_id",
             "activityRealization__activity__activity__subject__code",
         ))
+        optional_tutoring = optional_tutoring_realizations(row['activityRealization_id'] for row in allocation_rows)
         self.resource_capacity = EffectiveSectionCapacity(
             {row["activityRealization__activity_id"] for row in allocation_rows},
             {row["classroom_id"] for row in allocation_rows if row["classroom_id"] is not None},
@@ -105,13 +108,17 @@ class StudentRedistributor:
                 "subject": row["activityRealization__activity__activity__subject_id"],
                 "code": row["activityRealization__activity__activity__subject__code"],
                 "type": row["activityRealization__activity__type"],
+                'optional_exercise_tutoring': row['activityRealization_id'] in optional_tutoring,
                 "classroom": row["classroom_id"],
                 "seat_capacity": row["classroom__capacity"],
+                "intended_size": row['activityRealization__intended_size'],
                 "capacity": self.resource_capacity.capacity(
                     row["activityRealization__activity_id"], row["classroom_id"],
                     row["classroom__capacity"],
                 ),
             }
+            if a['type'] in ('LV', 'AV', 'LAB') and a['capacity'] is not None and a['intended_size'] > 0:
+                a['capacity'] = min(a['capacity'], a['intended_size'])
             self.allocations[a["id"]] = a
             self.by_realization[a["realization"]].add(a["id"])
             if a["timetable"] == tt.pk and a["type"] in ("LV", "AV", "LAB") and a["activity"]:
@@ -165,6 +172,9 @@ class StudentRedistributor:
         self.enrolled = set(StudentEnrollment.objects.filter(
             groupset=tt.groupset
         ).values_list("student_id", "subject_id"))
+        self.pad_enrolled = set(StudentEnrollment.objects.filter(
+            groupset=tt.groupset, study__short_name="PAD"
+        ).values_list("student_id", "subject_id"))
         follows = defaultdict(set)
         followers_by_realization = defaultdict(set)
         self.follow_links = set()
@@ -207,6 +217,7 @@ class StudentRedistributor:
             tuple(sorted(self.realization_activity.items())),
             self.resource_capacity.signature,
             self.foreign_allocations,
+            tuple(sorted(self.pad_enrolled)),
             tuple(sorted((gid, tuple(sorted(rids)))
                          for gid, rids in self.group_realizations.items() if rids)),
         )
@@ -215,7 +226,7 @@ class StudentRedistributor:
         group_ids = self.realization_groups[rid]
         people = set().union(*(self.members[g] for g in group_ids))
         followers = self.followers_by_realization[rid]
-        actual = len(people | followers)
+        actual = len((people - self.followers) | followers)
         planned = sum(max(self.group_details[g]["size"] or 0, len(self.members[g]))
                       for g in group_ids)
         return planned + len(followers - people), actual
@@ -255,9 +266,10 @@ class StudentRedistributor:
             group["parent_id"] is None
             or not group["size"] or group["size"] < 0
             or group["short_name"].startswith("EX")
-            or group["short_name"].endswith("_PAD")
+            or is_pad_group_name(group["short_name"])
             or (require_members and not self.members[gid])
             or activity_id not in self.group_activities[gid]
+            or any((sid, subject_id) in self.pad_enrolled for sid in self.members[gid])
         ):
             return False
         return not require_members or all(
@@ -309,8 +321,9 @@ class StudentRedistributor:
             unit_costs = []
             for target in sorted(allowed):
                 if target != source and not self.allow_new_clashes and any(
-                    not self._cost({sid}, destinations[source]["activity"], destinations[source], 0)[0]
-                    and self._cost({sid}, destinations[source]["activity"], destinations[target], 0)[0]
+                    destinations[target]['id'] not in self.attendance[sid] and any(
+                        self._overlap_minutes(destinations[target], self.allocations[aid])
+                        for aid in self.attendance[sid] if aid != destinations[source]['id'])
                     for sid in students
                 ):
                     continue
@@ -456,7 +469,7 @@ class StudentRedistributor:
             for rid, (_fixed_size, movable) in capacities.items():
                 current_members = set().union(*(
                     self.members[gid] for gid in self.realization_groups[rid]
-                )) | self.followers_by_realization[rid]
+                )) - self.followers | self.followers_by_realization[rid]
                 moving_from = set().union(*(
                     students for source, students, _allowed in units.values() if source == rid
                 ))
@@ -522,6 +535,7 @@ class StudentRedistributor:
             for gid in usable for sid in self.members[gid]
             if sid in singly_assigned and sid not in self.followers
             and (sid, group_destinations[gid]["subject"]) in self.enrolled
+            and (sid, group_destinations[gid]["subject"]) not in self.pad_enrolled
         }
         if not units:
             return
@@ -533,6 +547,7 @@ class StudentRedistributor:
         room_capacities = {}
         for rid, allocation in realization_destinations.items():
             all_members = set().union(*(self.members[gid] for gid in self.realization_groups[rid]))
+            all_members.difference_update(self.followers)
             all_members.update(self.followers_by_realization[rid])
             movable_members = {
                 sid for gid, sid in units
@@ -566,6 +581,7 @@ class StudentRedistributor:
         result = RedistributionResult(before=self._metrics(), after=(0, 0, 0))
         before_affected = self._affected_students()
         self._before_affected = before_affected
+        self._before_pairs = student_clash_pairs(self.allocations, self.attendance)
         # Whole shared groups first; then individual students in isolated groups.
         for _ in range(self.passes):
             previous_changes = len(result.group_moves) + len(result.student_moves)
@@ -583,16 +599,24 @@ class StudentRedistributor:
         after_affected = self._affected_students()
         result.resolved_students = len(before_affected - after_affected)
         result.newly_affected_students = len(after_affected - before_affected)
+        after_pairs = student_clash_pairs(self.allocations, self.attendance)
+        result.new_clashes = [dict(student=sid, first=first, second=second, minutes=after_pairs[(sid, first, second)])
+                              for sid, first, second in sorted(after_pairs.keys() - self._before_pairs.keys())]
         if result.after[0] > result.before[0] or (
             result.after[0] == result.before[0] and result.after[2] > result.before[2]
         ):
             raise ValueError(gettext("Redistribution would worsen the timetable."))
-        if not self.allow_new_clashes and result.newly_affected_students:
+        if not self.allow_new_clashes and result.new_clashes:
             raise ValueError(gettext("Redistribution would create new student clashes."))
         self._validate_applied_plan(result)
         return result
 
     def _validate_applied_plan(self, result):
+        pairs = student_clash_pairs(self.allocations, self.attendance)
+        new_pairs = pairs.keys() - self._before_pairs.keys()
+        if new_pairs != {(row['student'], row['first'], row['second']) for row in result.new_clashes} or (
+                new_pairs and not self.allow_new_clashes):
+            raise ValueError(gettext('Unconfirmed student clash pairs introduced; rolled back.'))
         changed_realizations = {
             rid for _gid, source, target in result.group_moves
             for rid in (source, target)

@@ -32,7 +32,7 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             "--allow-new-clashes", action="store_true",
-            help=_("Permit a previously conflict-free student to gain a clash if this reduces overall conflicts."),
+            help=_("Explicitly accept reported new clash pairs, including for students who already have other clashes."),
         )
 
     def handle(self, *args, **options):
@@ -68,6 +68,9 @@ class Command(BaseCommand):
                               result.resolved_students, result.newly_affected_students,
                               result.pools_improved, result.pools_considered, dict(result.status_counts),
                           ))
+        self.stdout.write('New student clash pairs: {}.'.format(len(result.new_clashes)))
+        for row in result.new_clashes:
+            self.stdout.write('Student record #{student}: allocations #{first} and #{second}, {minutes} overlap minutes.'.format(**row))
         if options["details"]:
             for gid, old_rid, new_rid in result.group_moves:
                 self.stdout.write(_("group {}: realization {} -> {}").format(gid, old_rid, new_rid))

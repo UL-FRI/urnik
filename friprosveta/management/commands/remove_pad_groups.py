@@ -1,10 +1,11 @@
 from django.core.management.base import BaseCommand
 
 from friprosveta.models import Timetable
+from friprosveta.services.pad_groups import is_pad_group_name
 
 
 def is_pad_group(group):
-    return group.short_name == "VSI_PADALCI" or group.short_name.endswith("_PAD")
+    return is_pad_group_name(group.short_name)
 
 
 class Command(BaseCommand):

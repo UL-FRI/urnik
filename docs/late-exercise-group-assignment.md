@@ -8,8 +8,10 @@ rebuilds all realization/group links**; it is unsuitable for a targeted
 post-allocation fix. The existing `missing_realization_groups` diagnostic
 misses groups that *are* attached to a realization which has no allocation.
 
-Use the targeted management command after refreshing enrollment data and group
-memberships:
+For the complete ordered workflow, use
+[`maintain_published_timetable`](published-timetable-maintenance.md). For just
+whole-group assignment, use the targeted command after refreshing enrollment
+and preparing missing memberships:
 
 If enrollment requires more exercise groups, use the new additive
 `prepare_late_exercise_groups` preview/apply workflow first. It fills exclusive
@@ -19,18 +21,15 @@ See [incremental late-enrollment group preparation](incremental-late-enrollment-
 Groups prepared this way are already filled; proceed directly to assignment.
 
 ```bash
-python3 manage.py fill_groups fri-2026_2027-zimski True False
+python3 manage.py prepare_late_exercise_groups fri-2026_2027-zimski --apply
 python3 manage.py assign_late_exercise_groups fri-2026_2027-zimski
 python3 manage.py assign_late_exercise_groups fri-2026_2027-zimski --details
 python3 manage.py assign_late_exercise_groups fri-2026_2027-zimski --apply
 ```
 
-`fill_groups` must run **after** importing the latest enrollment data and
-after refreshing group size hints if the existing exercise groups have become
-too small. The `True False` arguments write memberships while preserving
-existing assignments where possible. Review its warnings about students who
-do not fit; the late-group command does not create exercise groups or assign
-students who belong to no group.
+Prepared groups are already filled. The late-group command does not create
+exercise groups or assign students who belong to no group. Use the incremental
+preparation step rather than refilling published shared memberships.
 
 Dry-run is the default. `--apply` recomputes against the current database and
 commits the result atomically. It **never moves or creates an allocation**, and
@@ -44,6 +43,10 @@ does not change student memberships, study groups, or subject enrollments.
   realization; when placed, that stale link is removed. Occupied groups with
   zero or unknown declared size are reported separately for size reconciliation
   instead of silently disappearing or being placed automatically.
+- PAD placeholder groups include course-level `<code>_PAD` and their
+  `<code>_PAD_LV_...` / `<code>_PAD_AV_...` descendants. None are placed by
+  this workflow. A regular-named group containing a PAD-enrolled student is
+  also left for review; existing placements are not removed.
 - Assigns each eligible group to **at most one** existing allocated cycle of
   the same activity. Room capacity counts the entire group's declared size or
   actual membership, whichever is larger, as well as other group-set members
@@ -54,6 +57,7 @@ does not change student memberships, study groups, or subject enrollments.
   each required resource, the section can accommodate at most the room's stock
   divided by the amount needed per student (rounded down). Resource
   requirements and room stock are included in the apply-time checks and locks.
+  Positive intended section sizes also bound capacity.
 - Excludes candidate cycles that violate the group's or its ancestors' `CANT`
   or `HATE` time preferences, inherited tag restrictions, or group reservations
   from respected timetables (including private timetables).
@@ -72,7 +76,7 @@ does not change student memberships, study groups, or subject enrollments.
   other timetable is excluded because its group links are shared state.
 - Reports groups it cannot assign and the separate problem of enrolled students
   not belonging to **any** exercise group. The latter requires refreshing or
-  creating groups and rerunning `fill_groups` before this command can help.
+  preparing groups before this command can help; PAD enrollments are excluded.
 
 The command reports separate statuses for the **coverage** and **clash-refinement**
 solver stages. `OPTIMAL` overall requires both stages to prove optimality; a
@@ -81,10 +85,12 @@ no solution within its limit, it explicitly reports fallback to the coverage
 solution. The coverage solution is supplied as a hint and a bound; refinement
 is only selected when its secondary clash score is no worse.
 
-To leave any group unassigned if every available section clashes with one of
-its members' existing timetable events, add `--only-clash-free`. Without that
-flag, **coverage takes priority**, and the preview states how many students
-would newly have a clash. Students with explicit `follows` have their existing
+By default, groups remain unassigned if every section would add a student clash.
+`--only-clash-free` remains an explicit alias for that default. To review a
+coverage-first plan that allows clashes, use `--accept-clashes`; applying it
+requires the same explicit flag. Preview lists the new student/allocation pairs,
+including clashes for students who already have another conflict.
+Students with explicit `follows` have their existing
 personal timetable respected; the command does not change their follows.
 Apply uses a serializable PostgreSQL transaction and compares the relevant
 enrollments, group memberships, allocations, capacities and time restrictions
@@ -93,16 +99,24 @@ and rolls back the plan. It locks the rooms and activities furnishing capacity
 and duration, plus per-student resource requirements and room resource stocks,
 including when they are also referenced by another timetable.
 
-Once missing groups are attached, run `redistribute_students` to reduce the
-remaining student overlaps, first in preview mode. Re-run both previews if
-enrollments, group memberships, or allocations change.
+After whole-group assignment and scheduling any missing authorized cycles, run
+`balance_exercise_groups <timetable> --all-subjects` and then its `--apply` mode.
+This balances students across LV/AV cycles using current enrollment rather than
+stored group-size estimates, including students whose entire group could not
+fit. When full balancing is blocked, it jointly fills safe places for individual
+students using additive course-specific child groups, retaining existing
+attendance and inherited restrictions. One unplaceable student does not block
+the rest of their group. `--details` lists remaining student-level blockers.
+See [exercise balancing](course-exercise-balancing.md).
+Then run `redistribute_students` to reduce remaining overlaps. Re-run previews
+after enrollment, membership or allocation changes.
 
-## Local snapshot preview
+## Historical local snapshot preview
 
 A read-only preview against the available database snapshot of
 `fri-2026_2027-zimski` found:
 
-| | Coverage-first | `--only-clash-free` |
+| | Coverage-first (`--accept-clashes`) | Clash-free (now the default) |
 |---|---:|---:|
 | Positive-size exercise groups with no scheduled cycle | 497 | 497 |
 | Groups proposed for assignment | 438 | 408 |

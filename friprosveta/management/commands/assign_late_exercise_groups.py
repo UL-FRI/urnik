@@ -21,10 +21,12 @@ class Command(BaseCommand):
             "--same-cohort-only", action="store_true",
             help=_("Only attach to realizations already containing the same study/year (or empty realizations)."),
         )
-        parser.add_argument(
+        clashes = parser.add_mutually_exclusive_group()
+        clashes.add_argument(
             "--only-clash-free", action="store_true",
-            help=_("Leave a group unassigned if every compatible section clashes with a member's existing timetable."),
+            help=_("Only add clash-free assignments (the default)."),
         )
+        clashes.add_argument('--accept-clashes', action='store_true', help='Explicitly accept reported new student clash pairs.')
 
     def handle(self, *args, **options):
         if options["time_limit"] < 1:
@@ -36,7 +38,7 @@ class Command(BaseCommand):
             result = LateExerciseGroupAssigner(
                 timetable, time_limit=options["time_limit"],
                 same_cohort_only=options["same_cohort_only"],
-                only_clash_free=options["only_clash_free"],
+                only_clash_free=not options['accept_clashes'], accept_clashes=options['accept_clashes'],
             ).run(apply=options["apply"])
         except ValueError as error:
             raise CommandError(str(error)) from error
@@ -58,6 +60,8 @@ class Command(BaseCommand):
                           "These require scheduling an allocation first.").format(
                               result.unscheduled_exercise_groups,
                           ))
+        self.stdout.write(_("Unplaced PAD exercise groups excluded from assignment: {}.").format(
+            result.excluded_pad_groups))
         self.stdout.write(_("Enrolled non-PAD students without any exercise group: {} "
                           "(student/activity memberships: {}). Fill/create groups first for these students.").format(
                               result.students_without_exercise_group,
@@ -73,6 +77,12 @@ class Command(BaseCommand):
         self.stdout.write(_("Occupied exercise groups needing size reconciliation: {}.").format(
             len(result.occupied_invalid_size_groups),
         ))
+        self.stdout.write('Next, after placing any missing authorized cycles: '
+                          'balance_exercise_groups {} --all-subjects (preview, then --apply). '
+                          'This balances actual student attendance where whole-group assignment cannot.'.format(timetable.slug))
+        self.stdout.write('New student clash pairs: {}.'.format(len(result.new_clashes)))
+        for row in result.new_clashes:
+            self.stdout.write('Student record #{student}: allocations #{first} and #{second}, {minutes} overlap minutes.'.format(**row))
         if options["details"]:
             for gid, rid, old_rid in result.placements:
                 self.stdout.write(_("group {}: realization {} -> {}").format(gid, old_rid, rid))
