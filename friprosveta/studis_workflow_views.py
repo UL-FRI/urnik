@@ -79,9 +79,14 @@ def _require_staff(user):
         raise PermissionDenied
 
 
-def _default_form_data():
+def _default_form_data(timetable=None):
     """Build initial form data for GET render."""
     default_year = str(date.today().year)
+    if timetable is not None:
+        from .models import CycleReconciliationSettings
+        config = CycleReconciliationSettings.objects.filter(timetable=timetable).first()
+        if config is not None:
+            return {'year': str(config.year), 'semester_id': str(config.semester)}
     return {
         "year": default_year,
         "semester_id": "2",
@@ -204,7 +209,7 @@ def studis_workflow_preview(request, timetable_slug):
     _require_staff(request.user)
     timetable = get_object_or_404(Timetable, slug=timetable_slug)
 
-    default_data = _default_form_data()
+    default_data = _default_form_data(timetable)
     command = None
     output = None
     succeeded = None

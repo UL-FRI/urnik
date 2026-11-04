@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Solver setup" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <style>
   .solver-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin: 1.2rem 0; }
   .solver-actions a { background: #2B4F89; color: #fff; padding: .55rem .8rem; text-decoration: none; }
@@ -41,6 +41,15 @@
 {% endif %}
 
 <h2>{% trans "Active rule sources" %}</h2>
+{% if pending_course_delivery %}
+<section class="solver-studis-workflow-status">
+    <h3>{% trans "Online exercise cycles awaiting course holder selection" %}</h3>
+    <ul>{% for item in pending_course_delivery %}<li>
+        <a href="{% url 'course_exercise_delivery' timetable_slug=timetable_slug subject_code=item.subject.code %}">{{ item.subject.name }}</a>
+        — {{ item.preference.online_cycles }} {% trans "online cycles requested" %}. {{ item.error }}
+    </li>{% endfor %}</ul>
+</section>
+{% endif %}
 <div class="podatkiTwo">
   <table>
     <thead><tr><th>{% trans "Source" %}</th><th>{% trans "Configured" %}</th><th>{% trans "Solver effect" %}</th></tr></thead>
@@ -89,6 +98,8 @@
   <section class="solver-card"><a class="solver-card-link" href="{% url "solver_repair_preview" timetable_slug=timetable_slug %}"><h3>{% trans "Repair allocations" %}</h3><p>{% trans "Reschedule selected realizations while preserving the rest." %}</p><strong>{% trans "Repair" %}</strong></a></section>
   <section class="solver-card"><a class="solver-card-link" href="{% url "studis_workflow_preview" timetable_slug=timetable_slug %}"><h3>{% trans "Studis workflow" %}</h3><p>{% trans "Preview and run command-based Studis sync/import operations for subjects, activities, and students." %}</p><strong>{% trans "Run Studis workflow" %}</strong></a></section>
   <section class="solver-card"><a class="solver-card-link" href="{% url "preparation_preview" timetable_slug=timetable_slug %}"><h3>{% trans "Prepare groups" %}</h3><p>{% trans "Preview Studis group and realization preparation." %}</p><strong>{% trans "Prepare" %}</strong></a></section>
+  <section class="solver-card"><a class="solver-card-link" href="{% url 'post_allocation_workflows' timetable_slug=timetable_slug %}"><h3>{% trans "Published timetable maintenance" %}</h3><p>{% trans "Preview and apply late exercise group preparation and assignment, student redistribution, and PAD exercise reconciliation." %}</p><strong>{% trans "Open workflows" %}</strong></a></section>
+  <section class="solver-card"><a class="solver-card-link" href="{% url 'exercise_balance_preview' timetable_slug=timetable_slug %}"><h3>{% trans "Balance course exercise cycles" %}</h3><p>{% trans "Create course-specific exercise groups evenly across authorized scheduled cycles without resizing shared study groups." %}</p><strong>{% trans "Preview balance" %}</strong></a></section>
   <section class="solver-card"><a class="solver-card-link" href="{% url "allocations" timetable_slug=timetable_slug %}"><h3>{% trans "Inspect allocations" %}</h3><p>{% trans "View the generated timetable without editing it." %}</p><strong>{% trans "View allocations" %}</strong></a></section>
 </div>
 {% endblock %}

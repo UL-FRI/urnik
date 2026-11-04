@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% trans "Online exercise delivery" %} — {{ panel.subject.name }}{% endblock %}
+{% block media %}
+{% include "friprosveta/_preference_styles.html" %}
+<link rel="stylesheet" href="{% static 'css/resource_preferences.css' %}">
+<script src="{% static 'js/resource_preferences.js' %}" defer></script>
+{% endblock %}
+{% block body %}
+<div class="preference-page">
+    <h1>{{ timetable.name }}</h1>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    {% include "friprosveta/_course_exercise_delivery.html" %}
+</div>
+{% endblock %}

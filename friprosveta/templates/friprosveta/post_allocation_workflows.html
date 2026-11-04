@@ -1,0 +1,104 @@
+{% extends "friprosveta/solver_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "TIMETABLE" %} - {% trans "Published timetable maintenance" %}{% endblock %}
+{% block solver_body %}
+<style>
+  .maintenance-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+  .maintenance-card { border: 1px solid #d4d9df; border-top: 4px solid #2b4f89; padding: .85rem 1rem; }
+  .maintenance-card h2 { margin: 0 0 .5rem; }
+  .maintenance-card p { margin: .5rem 0; }
+  .maintenance-output { max-height: 32rem; overflow: auto; white-space: pre-wrap; }
+</style>
+<h1>{% trans "Published timetable maintenance" %}: {{ timetable.name }}</h1>
+<p><a href="{% url 'solver_dashboard' timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
+<p>{% trans "Preview a workflow without changing data, then apply it with the same options. Apply recomputes the plan against current timetable data." %}</p>
+<p>{% trans "Reconcile PAD links and complete lecture memberships first. Then prepare exercise groups, place authorized cycles, balance attendance, retire safe surplus cycles and reduce clashes." %}</p>
+<div class="maintenance-grid">
+  <section class="maintenance-card">
+    <h2>{% trans "Run the complete maintenance sequence" %}</h2>
+    <p>{% trans "After refreshing Studis, preview all steps together, including lecture coverage, cycle placement and retirement, exercise completion and clash reduction. Later steps see earlier simulated changes. PAD lecture overlaps and explicitly approved exercise/tutoring overlaps are allowed; other assignments introduce no new clashes." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.maintain_published_timetable.as_p }}
+      <input type="hidden" name="workflow" value="maintain_published_timetable">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Reconcile PAD exercises" %}</h2>
+    <p>{% trans "Link PAD groups to lectures even when they overlap or conflict with group availability, and remove their exercise links. Complete missing student memberships in the next step." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.reconcile_pad_exercises.as_p }}
+      <input type="hidden" name="workflow" value="reconcile_pad_exercises">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Complete lecture memberships" %}</h2>
+    <p>{% trans "Add enrolled students, including PAD students, to their existing lecture groups. Lecture capacity does not block enrollment. PAD lectures are also added despite overlaps or group unavailability; preview reports the overlaps." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.prepare_lecture_memberships.as_p }}
+      <input type="hidden" name="workflow" value="prepare_lecture_memberships">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Prepare late exercise groups" %}</h2>
+    <p>{% trans "Add missing groups and lecture-parent memberships without moving published allocations." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.prepare_late_exercise_groups.as_p }}
+      <input type="hidden" name="workflow" value="prepare_late_exercise_groups">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Assign late exercise groups" %}</h2>
+    <p>{% trans "Attach unplaced groups to existing scheduled exercises." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.assign_late_exercise_groups.as_p }}
+      <input type="hidden" name="workflow" value="assign_late_exercise_groups">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Place missing authorized cycles" %}</h2>
+    <p>{% trans "Use the configured Studis revision to place additional exercise cycles without moving published allocations. Missing local teachers use PROSTO. Rerun group assignment after placement." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.place_missing_cycles.as_p }}
+      <input type="hidden" name="workflow" value="place_missing_cycles">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Balance exercise attendance across all courses" %}</h2>
+    <p>{% trans "Reconcile exercise attendance with current regular enrollment, then balance existing cycles and repair unavailable group placements where feasible. Fill remaining safe places through course-specific child groups. Shared memberships and other subjects are preserved; remaining blockers are reported." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.balance_exercise_groups.as_p }}
+      <input type="hidden" name="workflow" value="balance_exercise_groups">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Retire surplus cycles" %}</h2>
+    <p>{% trans "Compare safe Studis surplus removals by student clashes, long days, daily spans and attendance moves. Students retain exercise coverage within capacity and availability limits. Remaining allocations keep their times and rooms; manual activities and referenced history are protected." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.retire_surplus_cycles.as_p }}
+      <input type="hidden" name="workflow" value="retire_surplus_cycles">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+  <section class="maintenance-card">
+    <h2>{% trans "Redistribute students" %}</h2>
+    <p>{% trans "Reduce student timetable clashes without moving allocations." %}</p>
+    <form method="post">{% csrf_token %}{{ forms.redistribute_students.as_p }}
+      <input type="hidden" name="workflow" value="redistribute_students">
+      <button name="action" value="preview">{% trans "Preview result" %}</button>
+      <button name="action" value="apply">{% trans "Apply" %}</button>
+    </form>
+  </section>
+</div>
+{% if command %}
+  <h2>{% trans "Executed command" %}</h2><p><code>{{ command }}</code></p>
+  <h2>{% if succeeded %}{% trans "Command output" %}{% else %}{% trans "Command failed" %}{% endif %}</h2>
+  <pre class="maintenance-output">{{ output }}</pre>
+{% endif %}
+{% endblock %}

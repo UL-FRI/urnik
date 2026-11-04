@@ -7,6 +7,7 @@ from timetable.models import (
     TagTimePreference,
     TagValuePreference,
     TeacherTimePreference,
+    TeacherActivityTimePreference,
     TeacherValuePreference,
 )
 
@@ -20,6 +21,7 @@ def active_rule_sources(timetable):
     )
     time_preference_count = (
         TeacherTimePreference.objects.filter(preferenceset=preferenceset).count()
+        + TeacherActivityTimePreference.objects.filter(preferenceset=preferenceset, activity__activityset=timetable.activityset).count()
         + GroupTimePreference.objects.filter(preferenceset=preferenceset).count()
         + TagTimePreference.objects.filter(preferenceset=preferenceset).count()
     )

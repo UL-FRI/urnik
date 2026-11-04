@@ -4,6 +4,7 @@ import itertools
 import logging
 from bisect import bisect_left
 from collections import OrderedDict, defaultdict, namedtuple
+from copy import deepcopy
 from decimal import Decimal
 
 import django.forms
@@ -13,6 +14,7 @@ import pytz
 
 # from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.contrib.auth.models import User
 from django.core import serializers
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
@@ -39,6 +41,9 @@ import frinajave
 import friprosveta.forms
 import friprosveta.models
 import timetable.forms
+from friprosveta.activity_time_forms import TeacherActivityTimeForm, activity_time_editor_context
+from friprosveta.course_delivery_forms import course_delivery_panel
+from friprosveta.services.course_delivery import can_declare_course_delivery
 from friprosveta.forms import AssignmentForm, NajavePercentageForm
 from timetable.models import (
     WEEKDAYS,
@@ -180,6 +185,35 @@ def default_timetable_redirect(request):
     return redirect("/timetable/{}/".format(slug), permanent=False)
 
 
+PROGRAMME_LABELS = {
+    "BUN-RI": "Univerzitetni študij",
+    "BVS-RI": "Visokošolski študij",
+    "BUN-RM": "IŠRM",
+    "BUN-ML": "Multimedija",
+    "BUN-UI": "Upravna informatika",
+}
+
+
+def _study_group_programmes(groups):
+    programmes = {}
+    for group in groups:
+        parts = group.short_name.split("_")
+        code = parts[1] if len(parts) > 1 and parts[0].isdigit() and parts[0] != "99" else "OTHER"
+        if code in PROGRAMME_LABELS:
+            label = PROGRAMME_LABELS[code]
+        elif code == "OTHER":
+            label = "Druge skupine"
+        else:
+            year_label, separator, programme_name = group.name.partition(", ")
+            label = (programme_name if separator and year_label.endswith(". letnik")
+                     and year_label[:-len(". letnik")].isdigit() else code)
+        programmes.setdefault(code, {"code": code, "label": label, "groups": []})["groups"].append(group)
+    priority = {"BUN-RI": 0, "BVS-RI": 1, "BUN-RM": 2}
+    return sorted(programmes.values(), key=lambda entry: (
+        priority.get(entry["code"], 3), entry["label"].casefold(), entry["code"],
+    ))
+
+
 # @cache_page(60 * 15)
 def results(request, timetable_slug):
     class StudentForm(django.forms.Form):
@@ -188,10 +222,11 @@ def results(request, timetable_slug):
     selected_timetable = get_object_or_404(
         timetable.models.Timetable, slug=timetable_slug
     )
-    try:
-        groups = selected_timetable.groupset.groups.filter(visible_in_navigation=True)
-    except:
-        groups = timetable.models.Group.objects.none()
+    if selected_timetable.groupset_id is not None:
+        groups = list(selected_timetable.groupset.groups.filter(visible_in_navigation=True)
+                      .order_by("short_name", "pk"))
+    else:
+        groups = []
     teachers = friprosveta.models.Teacher.objects.filter(
         activities__activityset=selected_timetable.activityset
     ).distinct()
@@ -226,6 +261,7 @@ def results(request, timetable_slug):
         "teachers": teachers.order_by("user__last_name", "user__first_name"),
         "classrooms": selected_timetable.classroomset.classrooms.order_by("name"),
         "studyGroups": groups,
+        "studyGroupProgrammes": _study_group_programmes(groups),
         "subjects": subjects.order_by("name"),
         "accessing_student": accessing_student,
         "accessing_teacher": accessing_teacher,
@@ -1351,153 +1387,153 @@ def activity_requirements(request):
 @login_required
 @transaction.atomic
 def teacher_single_preferences(request, timetable_slug, teacher_id=None):
-    self_preferences = False
-    try:
-        if teacher_id is not None:
-            teacher = friprosveta.models.Teacher.objects.get(id=int(teacher_id))
-            self_preferences = request.user.teacher.id == int(teacher_id)
-        else:
-            self_preferences = True
-            teacher = request.user.teacher
-        tt = Timetable.objects.get(slug=timetable_slug)
-        pset = tt.preferenceset
-    except Exception as e:
-        logger.error(e)
-        # raise Http404
-    # if request.user.is_staff:
-    if True:
-        own_activities = teacher.activities.filter(activityset=tt.activityset)
-        others_activities = friprosveta.models.Activity.objects.none()
-    else:
-        own_activities = (
-            teacher.subordinate_activities.filter(activityset=tt.activityset)
-            .distinct()
-            .order_by("-short_name")
-        )
-        others_activities = (
-            teacher.others_activities.filter(activityset=tt.activityset)
-            .distinct()
-            .order_by("-short_name")
-        )
-    problems = False
-    problem_msg = "?"
-    got_post_msg = ""
+    teacher = (get_object_or_404(friprosveta.models.Teacher, pk=teacher_id)
+               if teacher_id is not None else get_object_or_404(friprosveta.models.Teacher, user=request.user))
+    if not (request.user.is_staff or teacher.user_id == request.user.pk):
+        raise PermissionDenied
+    tt = get_object_or_404(Timetable, slug=timetable_slug)
+    pset = tt.preferenceset
+    if pset is None:
+        raise Http404("The timetable has no preference set.")
+    activities = list(friprosveta.models.Activity.objects.filter(activityset=tt.activityset).filter(
+        Q(teachers=teacher) | Q(realizations__teachers=teacher),
+    ).distinct().select_related("subject", "lecture_type"))
+    action = request.POST.get("action") if request.method == "POST" else None
     if request.method == "POST":
-        can_edit = request.user.is_staff or self_preferences
-        preference_form = timetable.forms.TeacherPreferenceForm(
-            request.POST, prefix="pref-"
+        if action not in ("save_activity_times", "save_activity_requirements", "save_comments", "save_course_online", "assign_course_online"):
+            return HttpResponse("Choose an activity form to save.", status=400)
+        pset = timetable.models.PreferenceSet.objects.select_for_update().get(pk=pset.pk)
+        tt.preferenceset = pset
+    editable = request.user.is_staff or not pset.locked
+    if request.method == "POST" and not editable:
+        raise PermissionDenied("Settings are locked.")
+    target_id = None
+    if action in ("save_activity_times", "save_activity_requirements"):
+        try:
+            target_id = int(request.POST.get("activity_id", ""))
+        except (TypeError, ValueError):
+            raise Http404("Choose an activity assigned to this teacher.")
+        if target_id not in {activity.pk for activity in activities}:
+            raise Http404("Choose an activity assigned to this teacher.")
+    page_url = reverse("teacher_single_preferences", kwargs={
+        "timetable_slug": timetable_slug, "teacher_id": teacher.pk,
+    })
+    subjects = {activity.subject_id: activity.subject for activity in activities}
+    if teacher.user_id:
+        from friprosveta.services.cycle_reconciliation import studis_manager_subject_codes
+        for subject in friprosveta.models.Subject.objects.filter(
+            code__in=studis_manager_subject_codes(teacher.user, tt), activities__activityset=tt.activityset,
+        ).distinct():
+            subjects[subject.pk] = subject
+    bound_course_panel = None
+    if action in ("save_course_online", "assign_course_online"):
+        try:
+            subject_id = int(request.POST.get("subject_id", ""))
+        except (TypeError, ValueError):
+            raise Http404("Choose a course in this timetable.")
+        subject = get_object_or_404(friprosveta.models.Subject.objects.filter(
+            activities__activityset=tt.activityset,
+        ).distinct(), pk=subject_id)
+        holder_access = can_declare_course_delivery(request.user, subject, tt) or (
+            request.user.is_staff and teacher.user_id and can_declare_course_delivery(teacher.user, subject, tt)
         )
-        own_act_formset = friprosveta.forms.ActivityMinimalFormset(
-            request.POST,
-            request.FILES,
-            queryset=own_activities,
-            prefix="ownact-",
-            form_kwargs={
-                "min_physical_cycle_percentage": tt.min_physical_cycle_percentage,
-                "teacher": teacher,
-                "timetable": tt,
-            },
-        )
-        others_act_formset = friprosveta.forms.ActivityMinimalFormset(
-            request.POST,
-            request.FILES,
-            queryset=others_activities,
-            prefix="act-",
-            form_kwargs={
-                "min_physical_cycle_percentage": tt.min_physical_cycle_percentage,
-                "teacher": teacher,
-                "timetable": tt,
-            },
-        )
-        preference_form.full_clean()
-        own_act_formset.full_clean()
-        others_act_formset.full_clean()
-        if (
-            preference_form.is_valid()
-            and (not preference_form.preferenceset().locked or request.user.is_staff)
-            and own_act_formset.is_valid()
-            and others_act_formset.is_valid()
-            and can_edit
-        ):
-            hates = 0
-            wants = 0
-            for p in preference_form.timePreferences.get_preferences():
-                if p.level == "HATE":
-                    hates += p.duration
-                if p.level == "WANT":
-                    wants += p.duration
-            
-            if hates > 5 or wants > 15:
-                return HttpResponseForbidden("Preveč rumenih ali zelenih terminov. Če videvate to sporočilo, se obrnite na skrbnika urnika.")
-            
-            preference_form.save()
+        if not holder_access:
+            raise PermissionDenied
+        subjects[subject.pk] = subject
+        bound_course_panel = course_delivery_panel(tt, subject, request.user, data=request.POST, action=action,
+                                                 acting_for=teacher.user)
+        course_form = bound_course_panel["form"] if action == "save_course_online" else bound_course_panel["assignment"]
+        if course_form is None:
+            return HttpResponse("Declare the course's online cycles before assigning assistants.", status=400)
+        if course_form.is_valid():
             try:
-                own_act_formset.save()
-                others_act_formset.save()
-            except ValueError as e:
-                problem_msg = "  Problem saving activity requirements" + str(e)
-                problems = True
-                if request.user.is_staff:
-                    own_activities = teacher.activities.filter(
-                        activityset=tt.activityset
-                    ).distinct()
-                    others_activities = friprosveta.models.Activity.objects.none()
-                else:
-                    own_activities = (
-                        teacher.subordinate_activities.filter(
-                            activityset=tt.activityset
-                        )
-                        .distinct()
-                        .order_by("-short_name")
-                    )
-                    others_activities = (
-                        teacher.others_activities.filter(activityset=tt.activityset)
-                        .distinct()
-                        .order_by("-short_name")
-                    )
-        else:
-            problem_msg = "Problem v eni od form za aktivnosti"
-            problem_msg += str(own_act_formset.errors) + str(others_act_formset.errors)
-            problems = True
-        if not problems:
-            got_post_msg = "Zahteve uspešno vnešene"
-        else:
-            got_post_msg = problem_msg
-    if not problems:
-        own_act_formset = friprosveta.forms.ActivityMinimalFormset(
-            queryset=own_activities,
-            prefix="ownact-",
-            form_kwargs={
-                "min_physical_cycle_percentage": tt.min_physical_cycle_percentage,
-                "teacher": teacher,
-                "timetable": tt,
-            },
-        )
-        others_act_formset = friprosveta.forms.ActivityMinimalFormset(
-            queryset=others_activities,
-            prefix="act-",
-            form_kwargs={
-                "min_physical_cycle_percentage": tt.min_physical_cycle_percentage,
-                "teacher": teacher,
-                "timetable": tt,
-            },
-        )
-        preference_form = timetable.forms.TeacherPreferenceForm(
-            teacher=teacher, preferenceset=pset, prefix="pref-"
-        )
-    return render(
-        request,
-        "friprosveta/teacher_single_democratic_preferences.html",
-        {
-            "preference_set": pset,
-            "timetable_slug": timetable_slug,
-            "deadline": None,
-            "preference_form": preference_form,
-            "own_activity_formset": own_act_formset,
-            "others_activity_formset": others_act_formset,
-            "got_post_msg": got_post_msg,
-        },
+                course_form.save()
+            except ValueError as error:
+                course_form.add_error(None, str(error))
+            else:
+                messages.success(request, _("Course online-delivery settings saved."))
+                activity = next((item for item in activities if item.subject_id == subject.pk), None)
+                return redirect(page_url + ("#activity-{}".format(activity.pk) if activity else ""))
+    course_panels = []
+    for subject in sorted(subjects.values(), key=lambda subject: subject.name):
+        panel = (bound_course_panel if bound_course_panel and bound_course_panel["subject"].pk == subject.pk
+                 else course_delivery_panel(tt, subject, request.user, acting_for=teacher.user))
+        if panel["can_declare"] or panel["preference"] and panel["preference"].online_cycles:
+            course_panels.append(panel)
+
+    comment_queryset = timetable.models.TeacherDescriptivePreference.objects.filter(
+        teacher=teacher, preferenceset=pset,
     )
+    comments = timetable.forms.ShortTDPFormset(
+        request.POST if action == "save_comments" else None, queryset=comment_queryset,
+        prefix="comments", initial=[{
+            "teacher": teacher.pk, "preferenceset": pset.pk,
+            "level": "WANT", "typename": "COMMENT", "weight": 1,
+        }],
+    )
+    for form in comments.forms:
+        for name, value in (("teacher", teacher.pk), ("preferenceset", pset.pk)):
+            form.initial[name] = value
+            form.fields[name].disabled = True
+        if "id" in form.fields:
+            form.fields["id"].queryset = comment_queryset
+        if not editable:
+            for field in form.fields.values():
+                field.disabled = True
+    if action == "save_comments" and comments.is_valid():
+        comments.save()
+        messages.success(request, _("Teacher comments saved."))
+        return redirect(page_url + "#teacher-comments")
+
+    editors = []
+    for activity in activities:
+        time_form = TeacherActivityTimeForm(
+            request.POST if action == "save_activity_times" and target_id == activity.pk else None,
+            timetable=tt, teacher=teacher, activity=activity, editable=editable,
+        )
+        resource_form = friprosveta.forms.ActivityMinimalForm(
+            request.POST if action == "save_activity_requirements" and target_id == activity.pk else None,
+            instance=activity, prefix="resources-{}".format(activity.pk),
+            min_physical_cycle_percentage=tt.min_physical_cycle_percentage, teacher=teacher, timetable=tt,
+        )
+        for name, field in resource_form.fields.items():
+            if not editable or name not in ("requirements", "lecture_split"):
+                field.disabled = True
+        if time_form.is_bound and time_form.is_valid():
+            time_form.save()
+            messages.success(request, _("Activity time preferences saved."))
+            return redirect(page_url + "#activity-{}".format(activity.pk))
+        if resource_form.is_bound and resource_form.is_valid():
+            try:
+                with transaction.atomic():
+                    resource_form.save()
+            except ValueError as error:
+                resource_form.add_error(None, str(error))
+            else:
+                messages.success(request, _("Activity requirements saved."))
+                return redirect(page_url + "#activity-{}".format(activity.pk))
+        editor = activity_time_editor_context(time_form, editable=editable)
+        editor["resource_form"] = resource_form
+        for panel in course_panels:
+            if panel["subject"].pk == activity.subject_id and panel["can_declare"]:
+                activity_panel = dict(panel)
+                activity_form = deepcopy(panel["form"])
+                activity_form.auto_id = "id_course_{}_{}_%s".format(activity.subject_id, activity.pk)
+                for field_name, errors in activity_form.errors.items():
+                    if field_name in activity_form.fields:
+                        errors.field_id = activity_form[field_name].auto_id
+                activity_panel["form"] = activity_form
+                editor["delivery_panel"] = activity_panel
+                break
+        editors.append(editor)
+    return render(request, "friprosveta/teacher_single_democratic_preferences.html", {
+        "preference_set": pset, "timetable_slug": timetable_slug,
+        "timetable": tt, "teacher": teacher, "editable": editable,
+        "activity_editors": editors, "comments": comments,
+        "course_delivery_panels": course_panels,
+        "resource_media": editors[0]["resource_form"].media if editors else django.forms.Media(),
+        "time_media": editors[0]["form"].media if editors else django.forms.Media(),
+    })
 
 
 @login_required
@@ -1510,13 +1546,19 @@ def teacher_preference_list(request, timetable_slug):
             proxy = True
 
         def cant_time_preferences(self):
-            return self.time_preferences.filter(level="CANT", **fargs)
+            return timetable.models.TeacherActivityTimePreference.objects.filter(
+                teacher=self, activity__activityset=tt.activityset, level="CANT", **fargs,
+            )
 
         def hate_time_preferences(self):
-            return self.time_preferences.filter(level="HATE", **fargs)
+            return timetable.models.TeacherActivityTimePreference.objects.filter(
+                teacher=self, activity__activityset=tt.activityset, level="HATE", **fargs,
+            )
 
         def want_time_preferences(self):
-            return self.time_preferences.filter(level="WANT", **fargs)
+            return timetable.models.TeacherActivityTimePreference.objects.filter(
+                teacher=self, activity__activityset=tt.activityset, level="WANT", **fargs,
+            )
 
         def cant_hours(self):
             i = self.cant_time_preferences().aggregate(Sum("duration"))["duration__sum"]
@@ -1540,12 +1582,13 @@ def teacher_preference_list(request, timetable_slug):
             return self.descriptive_preferences.filter(**fargs)
 
     q = (
-        FTeacher.objects.filter(activities__activityset=tt.activityset)
+        FTeacher.objects.filter(Q(activities__activityset=tt.activityset)
+                               | Q(activity_realizations__activity__activityset=tt.activityset))
         .distinct()
         .order_by("user__last_name", "user__first_name")
     )
     if not request.user.is_staff:
-        q = q.filter(id=user.teacher.id)
+        q = q.filter(user=request.user)
 
     class FTeacherListView(ListView):
         template_name = "friprosveta/teacher_preference_list.html"
@@ -1815,13 +1858,14 @@ def subject(request, timetable_slug, subject_code):
         for formset in realization_formsets:
             formset.full_clean()
             if not formset.is_valid():
-                realization_formsets_errors += str(formset.errors)
+                realization_formsets_errors += str(formset.errors) + str(formset.non_form_errors())
                 realization_formsets_valid = False
         if realization_formsets_valid:
             try:
-                for i in realization_formsets:
-                    i.save()
-            except ValueError as e:
+                with timetable.forms.locked_realization_formsets(realization_formsets):
+                    for formset in realization_formsets:
+                        formset.save()
+            except (ValueError, django.forms.ValidationError) as e:
                 problem_msg = "  Problem saving realizations" + str(e)
                 problems = True
         else:
@@ -1873,6 +1917,8 @@ def subject(request, timetable_slug, subject_code):
     for activity in activities:
         Formset = timetable.forms.realization_formset(activity, tt)
         formset = Formset(instance=activity, prefix="act--{0}-".format(activity.id))
+        for form in formset.initial_forms:
+            form.student_count = friprosveta.models.Student.attending([form.instance.pk]).count()
         if media is None:
             media = formset.media
         realization_formsets.append(formset)

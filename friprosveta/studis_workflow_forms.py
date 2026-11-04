@@ -178,7 +178,7 @@ class CreateRealizationsForm(forms.Form):
         queryset=TimetableSet.objects.all().order_by("slug"),
         to_field_name="slug",
         label="Timetable set",
-        help_text="Timetable set used when computing realizations.",
+        help_text="Timetable set where Import najave stored the teaching cycles.",
     )
 
     def __init__(self, *args, timetable=None, **kwargs):

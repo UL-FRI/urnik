@@ -1,0 +1,46 @@
+{% load i18n %}
+{% if panel.can_declare %}
+<section class="course-delivery-panel" id="course-delivery-{{ panel.subject.pk }}{% if editor %}-{{ editor.activity.pk }}{% endif %}">
+    <h2>{% trans "Online exercise delivery" %} — {{ panel.subject.name }}</h2>
+    {% if panel.error %}<p class="resource-inline-error">{{ panel.error }}</p>{% endif %}
+    <form method="post" data-course-delivery-form>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_course_online">
+        <input type="hidden" name="subject_id" value="{{ panel.subject.pk }}">
+        {{ panel.form.non_field_errors }}{{ panel.form.online_cycles.errors }}
+        <p class="course-delivery-count"><label for="{{ panel.form.online_cycles.id_for_label }}">{% blocktrans with total=panel.total %}Of {{ total }} exercise cycles,{% endblocktrans %}
+            {{ panel.form.online_cycles }} {% trans "will be delivered remotely in the online learning environment." %}</label></p>
+        <p class="helptext">{% blocktrans with maximum=panel.maximum %}Maximum: {{ maximum }} (N/4, rounded to nearest; halves up). N is taken from imported Studis announcements.{% endblocktrans %}</p>
+        <span class="resource-inline-error" data-cycle-error aria-live="polite" id="{{ panel.form.online_cycles.id_for_label }}-error"></span>
+        <fieldset class="course-delivery-assistants" data-course-cycle-choices
+            {% if panel.form.online_realizations.aria_describedby %}aria-describedby="{{ panel.form.online_realizations.aria_describedby }}"{% endif %}
+            {% if panel.form.online_realizations.errors %}aria-invalid="true"{% endif %}
+            data-selection-message="{% trans '%(selected)s / %(count)s cycles selected.' %}"
+            data-limit-message="{% trans 'Unselect a cycle or increase the cycle count to select another.' %}">
+            {{ panel.form.online_realizations.legend_tag }}
+            {{ panel.form.online_realizations.errors }}
+            {{ panel.form.online_realizations }}
+            <p class="course-delivery-selection-count" data-course-selection-count role="status" aria-live="polite"></p>
+        </fieldset>
+        {% if panel.can_declare and not panel.form.source_error %}<button type="submit">{% trans "Save online cycle selection" %}</button>{% endif %}
+    </form>
+    {% if panel.status == 'pending' %}
+        <p class="course-delivery-pending">{% trans "The course holder must select which cycles and assistants will teach online." %}</p>
+    {% elif panel.status == 'assigned' %}
+        <p>{% trans "The selected cycles and assistants will teach online." %}</p>
+    {% endif %}
+    {% if panel.assignment and not panel.form.require_selection %}
+    <details {% if panel.status == 'pending' or panel.assignment.is_bound %}open{% endif %}>
+        <summary>{% trans "Select online cycles and assistants" %}</summary>
+        <p>{% trans "Select the cycles whose assigned assistants will teach online. Every other exercise cycle remains on site." %}</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="assign_course_online">
+            <input type="hidden" name="subject_id" value="{{ panel.subject.pk }}">
+            {{ panel.assignment.as_p }}
+            <button type="submit">{% trans "Save online cycle selection" %}</button>
+        </form>
+    </details>
+    {% endif %}
+</section>
+{% endif %}

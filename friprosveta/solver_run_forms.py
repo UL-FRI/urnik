@@ -1,6 +1,6 @@
 from django import forms
 
-from .solver_forms import _realization_queryset
+from .solver_forms import _compact_choice, _realization_label, _realization_queryset
 
 
 class RunOptionsForm(forms.Form):
@@ -93,6 +93,7 @@ class RunOptionsForm(forms.Form):
                 help_text="Only these realizations may move; all other existing allocations stay fixed.",
                 label="Realizations to repair",
             )
+            _compact_choice(self.fields["repair_realization"], _realization_label)
         else:
             self.fields["mode"] = forms.ChoiceField(
                 choices=(("scratch", "Generate from scratch"), ("improve", "Regenerate and prefer current placements")),

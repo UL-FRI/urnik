@@ -1,236 +1,58 @@
 {% load i18n %}
-<div class="resource-groups-container">
+<div class="resource-groups-container" data-resource-widget data-rules-id="{{ resource_validation_id }}" data-readonly="{{ disabled|yesno:'true,false' }}">
+    {{ resource_validation|json_script:resource_validation_id }}
     {% for group_data in grouped_resources %}
-    <div class="resource-group {% if group_data.group.required or group_data.group.exactly_one %}required-group{% endif %}">
-        <h4 class="resource-group-name">
-            {{ group_data.group.name }}
-            {% if group_data.group.exactly_one %}
-            <span style="color: red;" title="Obvezno izberite natančno eno možnost">* (natančno 1)</span>
-            {% elif group_data.group.required %}
-            <span style="color: red;" title="Obvezno izberite vsaj eno možnost">* (vsaj 1)</span>
-            {% endif %}
-        </h4>
+    <fieldset class="resource-group" data-resource-group data-group-name="{{ group_data.group.name }}"
+        data-required="{{ group_data.group.required|yesno:'true,false' }}" data-exactly-one="{{ group_data.group.exactly_one|yesno:'true,false' }}"
+        {% if disabled %}disabled{% endif %}>
+        <legend>{{ group_data.group.name }}
+            {% if group_data.group.exactly_one %}<span class="resource-required">* {% trans "Choose exactly one" %}</span>
+            {% elif group_data.group.required %}<span class="resource-required">* {% trans "Choose at least one" %}</span>{% endif %}
+        </legend>
         <div class="resource-list">
             {% for resource in group_data.resources %}
             <div class="resource-item">
-                <label>
-                    {% if group_data.group.exactly_one %}
-                    <input type="radio" 
-                           name="{{ form_field.html_name }}_group_{{ group_data.group.id }}_{{ activity_id }}" 
-                           value="{{ resource.id }}"
-                           class="resource-radio-exactly-one"
-                           data-field-name="{{ form_field.html_name }}"
-                           data-resource-id="{{ resource.id }}"
-                           id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}"
-                           {% if resource.selected %}checked{% endif %}>
-                    {% else %}
-                    <input type="checkbox" 
-                           name="{{ form_field.html_name }}" 
-                           value="{{ resource.id }}"
-                           id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}"
-                           {% if resource.selected %}checked{% endif %}>
-                    {% endif %}
+                <label for="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}">
+                    <input type="{% if group_data.group.exactly_one %}radio{% else %}checkbox{% endif %}"
+                        name="{% if group_data.group.exactly_one %}{{ form_field.html_name }}_group_{{ group_data.group.id }}_{{ activity_id }}{% else %}{{ form_field.html_name }}{% endif %}"
+                        value="{{ resource.id }}" id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}"
+                        data-resource-choice data-resource-id="{{ resource.id }}" data-resource-name="{{ resource.name }}"
+                        aria-describedby="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}-reason"
+                        {% if resource.selected %}checked{% endif %} {% if disabled %}disabled{% endif %}>
                     {{ resource.name }}
                 </label>
+                {% if group_data.group.exactly_one %}
+                <input type="checkbox" hidden data-resource-mirror="{{ resource.id }}" name="{{ form_field.html_name }}" value="{{ resource.id }}"
+                    {% if resource.selected %}checked{% endif %} {% if disabled %}disabled{% endif %}>
+                {% endif %}
+                <span class="resource-choice-reason" id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}-reason" data-resource-reason></span>
             </div>
             {% endfor %}
         </div>
-    </div>
+        <p class="resource-inline-error" data-resource-group-message aria-live="polite"></p>
+        {% if group_data.group.exactly_one and not disabled %}<button type="button" data-resource-clear>{% trans "Clear selection" %}</button>{% endif %}
+    </fieldset>
     {% endfor %}
-    
     {% if ungrouped_resources %}
-    <div class="resource-group">
-        <h4 class="resource-group-name">{% trans "Other Resources" %}</h4>
+    <fieldset class="resource-group" data-resource-group data-required="false" data-exactly-one="false" {% if disabled %}disabled{% endif %}>
+        <legend>{% trans "Other Resources" %}</legend>
         <div class="resource-list">
-            {% for resource in ungrouped_resources %}
+        {% for resource in ungrouped_resources %}
             <div class="resource-item">
-                <label>
-                    <input type="checkbox" 
-                           name="{{ form_field.html_name }}" 
-                           value="{{ resource.id }}"
-                           id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}"
-                           {% if resource.selected %}checked{% endif %}>
+                <label for="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}">
+                    <input type="checkbox" name="{{ form_field.html_name }}" value="{{ resource.id }}"
+                        id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}" data-resource-choice
+                        data-resource-id="{{ resource.id }}" data-resource-name="{{ resource.name }}"
+                        aria-describedby="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}-reason"
+                        {% if resource.selected %}checked{% endif %} {% if disabled %}disabled{% endif %}>
                     {{ resource.name }}
                 </label>
+                <span class="resource-choice-reason" data-resource-reason id="id_{{ form_field.html_name }}_{{ activity_id }}_{{ resource.id }}-reason"></span>
             </div>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-    
-    {% if form_field.errors %}
-    <div class="field-errors" style="color: red; margin-top: 10px;">
-        {% for error in form_field.errors %}
-        <p>{{ error }}</p>
         {% endfor %}
-    </div>
+        </div>
+    </fieldset>
     {% endif %}
+    <div class="resource-inline-error" data-resource-summary role="status" aria-live="polite" tabindex="-1"></div>
+    {% if form_field.errors %}<div class="field-errors">{{ form_field.errors }}</div>{% endif %}
 </div>
-
-<style>
-.resource-groups-container {
-    margin: 15px 0;
-}
-
-.resource-group {
-    margin-bottom: 20px;
-    padding: 15px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    background-color: #f9f9f9;
-}
-
-.resource-group.required-group {
-    border-color: #ff6b6b;
-    background-color: #fff5f5;
-}
-
-.resource-group-name {
-    margin-top: 0;
-    margin-bottom: 10px;
-    color: #333;
-    font-size: 16px;
-}
-
-.resource-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 8px;
-}
-
-.resource-item {
-    padding: 5px;
-}
-
-.resource-item label {
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    font-size: 16px;
-}
-
-.resource-item input[type="checkbox"] {
-    margin-right: 8px;
-    width: 18px;
-    height: 18px;
-}
-
-.field-errors {
-    font-weight: bold;
-    padding: 10px;
-    background-color: #ffebee;
-    border: 1px solid #ef5350;
-    border-radius: 4px;
-}
-
-.resource-item input[type="radio"] {
-    margin-right: 8px;
-    width: 18px;
-    height: 18px;
-}
-</style>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Handle radio buttons for exactly_one groups
-    const radioButtons = document.querySelectorAll('.resource-radio-exactly-one');
-    
-    // Create a map to track which groups need exactly one selection
-    const exactlyOneGroups = new Map();
-    
-    radioButtons.forEach(function(radio) {
-        const fieldName = radio.getAttribute('data-field-name');
-        const radioName = radio.name; // This includes the group ID
-        
-        if (!exactlyOneGroups.has(radioName)) {
-            exactlyOneGroups.set(radioName, {
-                fieldName: fieldName,
-                radios: []
-            });
-        }
-        exactlyOneGroups.get(radioName).radios.push(radio);
-        
-        // Add change listener
-        radio.addEventListener('change', function() {
-            if (this.checked) {
-                const groupInfo = exactlyOneGroups.get(radioName);
-                const selectedResourceId = this.getAttribute('data-resource-id');
-                
-                // First, uncheck ALL hidden checkboxes for this field that belong to this group
-                groupInfo.radios.forEach(function(r) {
-                    const rid = r.getAttribute('data-resource-id');
-                    const hiddenCheckbox = document.querySelector(
-                        'input[type="checkbox"][name="' + fieldName + '"][value="' + rid + '"][data-radio-controlled="true"]'
-                    );
-                    if (hiddenCheckbox) {
-                        hiddenCheckbox.checked = false;
-                    }
-                });
-                
-                // Then, check the hidden checkbox for the selected radio
-                let hiddenCheckbox = document.querySelector(
-                    'input[type="checkbox"][name="' + fieldName + '"][value="' + selectedResourceId + '"][data-radio-controlled="true"]'
-                );
-                
-                if (!hiddenCheckbox) {
-                    // Create hidden checkbox for form submission
-                    hiddenCheckbox = document.createElement('input');
-                    hiddenCheckbox.type = 'checkbox';
-                    hiddenCheckbox.name = fieldName;
-                    hiddenCheckbox.value = selectedResourceId;
-                    hiddenCheckbox.style.display = 'none';
-                    hiddenCheckbox.setAttribute('data-radio-controlled', 'true');
-                    this.parentElement.appendChild(hiddenCheckbox);
-                }
-                hiddenCheckbox.checked = true;
-            }
-        });
-    });
-    
-    // Initialize: for each exactly_one group, ensure only one hidden checkbox is checked
-    exactlyOneGroups.forEach(function(groupInfo, radioName) {
-        let checkedRadio = null;
-        
-        // Find which radio is checked
-        groupInfo.radios.forEach(function(radio) {
-            if (radio.checked) {
-                checkedRadio = radio;
-            }
-        });
-        
-        if (checkedRadio) {
-            const fieldName = groupInfo.fieldName;
-            const selectedResourceId = checkedRadio.getAttribute('data-resource-id');
-            
-            // Uncheck all hidden checkboxes in this group
-            groupInfo.radios.forEach(function(r) {
-                const rid = r.getAttribute('data-resource-id');
-                const hiddenCheckbox = document.querySelector(
-                    'input[type="checkbox"][name="' + fieldName + '"][value="' + rid + '"][data-radio-controlled="true"]'
-                );
-                if (hiddenCheckbox) {
-                    hiddenCheckbox.checked = false;
-                }
-            });
-            
-            // Create/check only the selected one
-            let hiddenCheckbox = document.querySelector(
-                'input[type="checkbox"][name="' + fieldName + '"][value="' + selectedResourceId + '"][data-radio-controlled="true"]'
-            );
-            
-            if (!hiddenCheckbox) {
-                hiddenCheckbox = document.createElement('input');
-                hiddenCheckbox.type = 'checkbox';
-                hiddenCheckbox.name = fieldName;
-                hiddenCheckbox.value = selectedResourceId;
-                hiddenCheckbox.style.display = 'none';
-                hiddenCheckbox.checked = true;
-                hiddenCheckbox.setAttribute('data-radio-controlled', 'true');
-                checkedRadio.parentElement.appendChild(hiddenCheckbox);
-            } else {
-                hiddenCheckbox.checked = true;
-            }
-        }
-    });
-});
-</script>

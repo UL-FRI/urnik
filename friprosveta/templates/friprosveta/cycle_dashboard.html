@@ -25,6 +25,14 @@
     {% endif %}
 
     {% if user.is_staff %}
+    {% if config %}
+    <dl class="cycle-totals" aria-label="{% trans 'Cycle overview' %}">
+        <div><dt>{% trans "Cycles to add" %}</dt><dd>{{ cycle_totals.add }}</dd></div>
+        <div><dt>{% trans "Cycles to remove" %}</dt><dd>{{ cycle_totals.remove }}</dd></div>
+    </dl>
+    <p class="cycle-muted cycle-small">{% trans "Studis scheduling cycles compared with recorded cycles, including those not yet placed. Totals are calculated per course and teaching type." %}
+        {% if cycle_totals.unavailable_courses %}<br>{% trans "Courses with incomplete totals" %}: {{ cycle_totals.unavailable_courses }}.{% endif %}</p>
+    {% endif %}
     <details class="cycle-details" {% if not config or settings_form.errors %}open{% endif %}>
         <summary>{% trans "Studis term settings" %}</summary>
         <div class="cycle-details-body">

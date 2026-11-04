@@ -2,6 +2,12 @@
 {% load i18n %}
 {% block title %}URNIK{% endblock %}
 {% block body %}
+<style>
+  .study-programmes { height: 500px; width: 280px; max-width: 100%; overflow: auto; }
+  .study-programme + .study-programme { margin-top: 14px; }
+  .study-programme h3 { color: #2b4f89; font-size: 14px; line-height: 1.35; margin: 0 0 5px; }
+  .study-programme li { margin: 4px 0; }
+</style>
 <h1>Urnik</h1>
 
 <form action="/timetable/{{timetable_slug}}/allocations" method="GET" style="display: inline-block;">
@@ -48,9 +54,14 @@ personal timetable.{% endblocktrans %}
     </td>
     <td>
         <h2>{% trans "Groups" %}</h2>
-        <div style="height:500px;width:280px;overflow:auto">
-    {% for group in studyGroups %}
-            <a href="{{allocations_view}}?group={{group.id}}">{{group.name}}</a><br/>
+        <div class="study-programmes">
+    {% for programme in studyGroupProgrammes %}
+            <section class="study-programme">
+                <h3>{{ programme.label }}</h3>
+                <ul>{% for group in programme.groups %}
+                    <li><a href="{{allocations_view}}?group={{group.id}}">{{group.name}}</a></li>
+                {% endfor %}</ul>
+            </section>
     {% endfor %}
         </div>
     </td>

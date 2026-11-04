@@ -9,7 +9,11 @@ from timetable.models import TimetableSet
 from timetable import views as timetable_views
 
 from . import (
+    activity_time_views,
+    course_delivery_views,
     cycle_views,
+    exercise_balance_views,
+    post_allocation_views,
     preparation_run_views,
     solver_run_views,
     solver_views,
@@ -21,6 +25,7 @@ from . import (
 # from .restapi import SubjectDetailsView, SubjectsView
 
 urlpatterns = [
+    path("course-delivery/<slug:timetable_slug>/<str:subject_code>/", course_delivery_views.course_exercise_delivery, name="course_exercise_delivery"),
     path("cycles/<slug:timetable_slug>/", cycle_views.cycle_dashboard, name="cycle_dashboard"),
     path("cycles/<slug:timetable_slug>/<str:subject_code>/", cycle_views.course_cycles, name="course_cycles"),
     re_path(r"^$", views.default_timetable_redirect, name="default_timetable"),
@@ -134,6 +139,16 @@ urlpatterns = [
         r"^solver/(?P<timetable_slug>[\w-]+)/prepare/?$",
         preparation_run_views.preparation_preview,
         name="preparation_preview",
+    ),
+    re_path(
+        r"^solver/(?P<timetable_slug>[\w-]+)/published-maintenance/?$",
+        post_allocation_views.post_allocation_workflows,
+        name="post_allocation_workflows",
+    ),
+    re_path(
+        r"^solver/(?P<timetable_slug>[\w-]+)/balance-exercises/?$",
+        exercise_balance_views.exercise_balance_preview,
+        name="exercise_balance_preview",
     ),
     re_path(
         r"^solver/(?P<timetable_slug>[\w-]+)/studis-workflow/?$",
@@ -340,6 +355,11 @@ urlpatterns = [
         views.teacher_single_preferences,
         {},
         name="teacher_single_preferences",
+    ),
+    path(
+        "preferences/<slug:timetable_slug>/teacher_preferences/<int:teacher_id>/activities/<int:activity_id>/times/",
+        activity_time_views.teacher_activity_time_preferences,
+        name="teacher_activity_time_preferences",
     ),
     re_path(
         r"^preferences/(?P<timetable_slug>[\w-]+)/teacher_preferences/?$",

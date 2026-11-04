@@ -17,14 +17,15 @@ function showOrHide(cell){
 
 function preferenceOnClick(event)
 {
-    cellClicked(event.currentTarget);
+    if ($(event.target).closest(".activity-time-group-details").length) return;
+    cellClicked(event.currentTarget, event.shiftKey);
 }
 
 
 // Gets unwanted (Yellow) (Backend "HATES") cells
-function getUnwantedCells(){
+function getUnwantedCells(table){
     let total = 0;
-    [...document.getElementsByTagName("td")].forEach(function(cell){
+    [...(table || document).getElementsByTagName("td")].forEach(function(cell){
         try{
             if (cell.levelField.selectedIndex == 1){
                 total++;
@@ -37,9 +38,9 @@ function getUnwantedCells(){
 }
 
 // Gets wanted (Green) (Backend "WANTS") cells
-function getWantedCells(){
+function getWantedCells(table){
     let total = 0;
-    [...document.getElementsByTagName("td")].forEach(function(cell){
+    [...(table || document).getElementsByTagName("td")].forEach(function(cell){
         try{
             if (cell.levelField.selectedIndex == 3){
                 total++;
@@ -51,17 +52,27 @@ function getWantedCells(){
     return total;
 }
 
-function cellClicked(cell)
+function cellClicked(cell, clear, fill)
 {
+    if (!cell.levelField || cell.levelField.disabled) return;
+    var table = cell.closest("table");
     var si = cell.levelField.selectedIndex;
-    si = (si + 1) % cell.levelField.options.length;
+    si = clear ? 0 : (si + 1) % cell.levelField.options.length;
+    var activityForm = table.closest("[data-activity-time-grid]");
+    var limitMessage = null;
+    if (si === 1 && getUnwantedCells(table) >= maxHated) limitMessage = "limitHate";
+    if (si === 3 && getWantedCells(table) >= maxWanted) limitMessage = "limitWant";
+    if (activityForm && limitMessage) {
+        // Keep cycling, skipping colours whose quota is already full.
+        si = (si + 1) % cell.levelField.options.length;
+    }
     if(si == 1){
-        if (getUnwantedCells() > maxHated-1){
+        if (getUnwantedCells(table) > maxHated-1){
             si = (si + 1) % cell.levelField.options.length;
         }
     }
     if (si == 3){
-        if (getWantedCells() >= maxWanted){
+        if (getWantedCells(table) >= maxWanted){
             si = (si + 1) % cell.levelField.options.length;
         }
     }
@@ -71,13 +82,14 @@ function cellClicked(cell)
     if ((si == 1) && (cell.weightField.value == '')){
         cell.weightField.value = "1.0"
     }
-    showOrHide(cell)
+    showOrHide(cell);
+    cell.levelField.dispatchEvent(new Event("change", {bubbles: true}));
 }
 
 function preferenceDayClickEvent(event) {
     var thIndex = $(this).index()+1;
-    $("table td:nth-child("+ thIndex +")").each(function(){
-        cellClicked($(this)[0]);
+    $(this).closest("table").find("td:nth-child("+ thIndex +")").each(function(){
+        cellClicked($(this)[0], false, true);
     });
 }
 
@@ -88,6 +100,19 @@ function makePrettyPreference(index, inElt){
     showOrHide(p);
     p.weightField.onclick = function(event){event.stopPropagation ();};
     p.onclick = preferenceOnClick;
+    if (p.hasAttribute("data-activity-time-cell") && !p.levelField.disabled) {
+        p.tabIndex = 0;
+        p.setAttribute("role", "button");
+        p.onkeydown = function(event) {
+            if (event.target === p && (event.key === " " || event.key === "Enter")) {
+                event.preventDefault();
+                cellClicked(p);
+            } else if (event.target === p && (event.key === "Delete" || event.key === "Backspace")) {
+                event.preventDefault();
+                cellClicked(p, true);
+            }
+        };
+    }
 }
 
 

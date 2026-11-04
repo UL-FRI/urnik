@@ -1,0 +1,48 @@
+{% load i18n %}
+<section class="activity-time-page">
+    {% if not inline %}
+    <h3>{{ editor.activity.name }} — {{ editor.teacher }}</h3>
+    <p>{{ editor.timetable.name }} · {{ editor.activity.get_type_display }} · {{ editor.activity.duration }} {% trans "hours" %}</p>
+    <p>{% trans "These choices apply only to the realizations of this activity that you teach. Global hard unavailability still applies. Each cell represents an occupied teaching hour, not just a start time." %}</p>
+    <ul class="activity-time-legend">
+        <li data-level="WANT">{% trans "Green: prefer this time (soft preference)." %}</li>
+        <li data-level="HATE">{% trans "Yellow: prefer to avoid this time (soft avoidance)." %}</li>
+        <li data-level="CANT">{% trans "Red: unavailable for this activity (hard restriction)." %}</li>
+        <li class="group-blocked">{% trans "Purple hatching: group time preferences make some or all attending groups unavailable. Expand the details to see which groups." %}</li>
+    </ul>
+    {% endif %}
+    {% if not editor.editable %}<p class="activity-time-notice">{% trans "Settings are locked." %}</p>{% endif %}
+    {% if editor.has_group_locked_slots %}<p>{% trans "For lectures, slots where any attending group is unavailable cannot be marked as teacher preferences." %}</p>{% endif %}
+    <form method="post" class="activity-time-form" data-activity-time-grid data-max-hate="5" data-max-want="15"
+        data-limit-hate="{% trans 'At most 5 yellow hours per activity. Clear another yellow cell first.' %}"
+        data-limit-want="{% trans 'At most 15 green hours per activity. Clear another green cell first.' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_activity_times">
+        <input type="hidden" name="activity_id" value="{{ editor.activity.pk }}">
+        {{ editor.form.non_field_errors }}
+        <p>{% trans "Per activity: at most 5 yellow hours and 15 green hours." %}
+            <span data-preference-counts aria-live="polite"></span></p>
+        <p class="resource-inline-error" data-preference-error role="status" aria-live="polite" tabindex="-1"></p>
+        <div class="activity-time-scroll" role="region" aria-label="{% trans 'Weekly activity time preferences' %}" tabindex="0">
+            <table class="time_preferences activity-time-grid">
+                <thead><tr><th scope="col">{% trans "Time" %}</th>{% for day, label in editor.weekdays %}<th scope="col" class="day">{{ label }}</th>{% endfor %}</tr></thead>
+                <tbody>{% for row in editor.form.rows %}<tr>
+                    <th scope="row">{{ row.hour }}</th>
+                    {% for cell in row.cells %}<td {% if cell.group_reasons %}class="group-blocked" data-group-availability="{% if cell.all_groups_blocked %}all{% else %}some{% endif %}"{% endif %} {% if cell.group_locked %}data-group-locked="true"{% endif %} data-activity-time-cell>
+                        <label class="activity-time-sr-only" for="{{ cell.field.id_for_label }}">{{ cell.field.label }}</label>
+                        {{ cell.field.errors }}{{ cell.field }}
+                        <input type="hidden" class="TTablePrefWeight" value="1.0">
+                        {% if cell.global_unavailable %}<span class="activity-time-global">{% trans "Global unavailability" %}</span>{% endif %}
+                        {% if cell.group_reasons %}<details class="activity-time-group-details">
+                            <summary>{{ cell.blocked_group_count }}/{{ editor.overlay.groups|length }} {% trans "Groups unavailable" %}</summary>
+                            <ul>{% for reason in cell.group_reasons %}<li>{{ reason.groups|join:", " }} — {{ reason.source }}</li>{% endfor %}</ul>
+                        </details>{% endif %}
+                        {% if cell.group_reasons %}<span class="activity-time-own-choice" data-own-choice hidden></span>{% endif %}
+                    </td>{% endfor %}
+                </tr>{% endfor %}</tbody>
+            </table>
+        </div>
+        {% if editor.editable %}<p><button type="submit">{% trans "Save activity time preferences" %}</button></p>{% endif %}
+    </form>
+    {% if not editor.overlay.groups %}<p>{% trans "Groups are not assigned yet. Group unavailability cannot be shown until groups are linked to this activity or its realizations." %}</p>{% endif %}
+</section>

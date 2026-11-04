@@ -126,8 +126,9 @@ class TimetableSetAdmin(ImportExportActionModelAdmin):
 
 
 class TimetableAdmin(ImportExportActionModelAdmin):
-    list_display = ('name', 'slug', 'public', 'trading_enabled', 'min_physical_cycle_percentage', 'start', 'end')
-    list_editable = ('public', 'trading_enabled', 'min_physical_cycle_percentage')
+    list_display = ('name', 'slug', 'public', 'trading_enabled', 'start', 'end')
+    list_editable = ('public', 'trading_enabled')
+    exclude = ('min_physical_cycle_percentage',)
     list_filter = ('public', 'trading_enabled', 'start', 'end')
 
 
@@ -149,6 +150,11 @@ class GroupTimePreferenceAdmin(ImportExportActionModelAdmin):
 
 class TeacherPreferenceAdmin(ImportExportActionModelAdmin):
     list_filter = ("preferenceset",)
+
+
+class TeacherActivityTimePreferenceAdmin(admin.ModelAdmin):
+    list_display = ("teacher", "activity", "preferenceset", "level", "day", "start", "duration")
+    list_filter = ("preferenceset", "level", "day")
 
 
 class TeacherValuePreferenceAdmin(ImportExportActionModelAdmin):
@@ -539,6 +545,7 @@ admin.site.register(GroupValuePreference, GroupValuePreferenceAdmin)
 admin.site.register(GroupTimePreference, GroupTimePreferenceAdmin)
 admin.site.register(TeacherPreference, TeacherPreferenceAdmin)
 admin.site.register(TeacherTimePreference, TeacherTimePreferenceAdmin)
+admin.site.register(TeacherActivityTimePreference, TeacherActivityTimePreferenceAdmin)
 admin.site.register(TeacherValuePreference, TeacherValuePreferenceAdmin)
 admin.site.register(TeacherDescriptivePreference, TeacherDescriptivePreferenceAdmin)
 admin.site.register(Preference, PreferenceAdmin)

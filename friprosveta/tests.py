@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.contrib.sites.models import Site
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.test.client import RequestFactory
 from django.urls import reverse
 from model_mommy import mommy
@@ -1311,6 +1311,8 @@ class ORToolsGenerationTest(TestCase):
         self.assertEqual(second_allocation.classroom, self.room1)
 
     def test_remote_cycles_are_matched_per_teacher(self):
+        self.timetable.min_physical_cycle_percentage = 0
+        self.timetable.save(update_fields=("min_physical_cycle_percentage",))
         self.classroomset.classrooms.remove(self.room2)
         virtual_room = Classroom.objects.create(
             name="Oddaljeno",
@@ -1323,8 +1325,8 @@ class ORToolsGenerationTest(TestCase):
         subject = friprosveta.models.Subject.objects.create(
             code="REMOTE_CYCLES", name="Remote cycles"
         )
-        lecture_type = friprosveta.models.LectureType.objects.create(
-            name="Remote cycles type", short_name="RCT", duration=1
+        lecture_type, _ = friprosveta.models.LectureType.objects.get_or_create(
+            short_name="LV", defaults={"name": "Remote cycles type", "duration": 1}
         )
         activity = friprosveta.models.Activity.objects.create(
             name="REMOTE_CYCLES",
@@ -1363,6 +1365,12 @@ class ORToolsGenerationTest(TestCase):
                 cycles_on_site=site_cycles,
             )
 
+        from timetable.models import CourseExerciseDeliveryPreference
+        from friprosveta.services.course_delivery import assignment_signature
+        preference = CourseExerciseDeliveryPreference.objects.create(
+            timetable=self.timetable, subject=subject, online_cycles=1, announced_cycles=2,
+            assignment_confirmed=True, assignment_signature=assignment_signature([realizations["FIRST"]]))
+        preference.online_realizations.add(realizations["FIRST"])
         self._run_solver()
 
         self.assertEqual(self._allocation_for(realizations["FIRST"]).classroom, virtual_room)
@@ -3620,6 +3628,36 @@ class SolverSetupUITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Solver setup")
 
+    def test_solver_selectors_keep_long_names_out_of_dropdown_labels(self):
+        self.activity.name = "A lengthy course name for timetable setup " * 4
+        self.activity.save(update_fields=["name"])
+        self.group.name = "A lengthy group name " * 8
+        self.group.save(update_fields=["name"])
+        self._login_staff()
+
+        response = self.client.get("/solver/ui-tt/constraints/new/?category=relation")
+
+        self.assertContains(response, "css/solver_setup.css")
+        form = response.context["form"]
+        self.assertLessEqual(len(form.fields["activities"].label_from_instance(self.activity)), 60)
+        realization_label = form.fields["realizations"].label_from_instance(self.realization)
+        self.assertLessEqual(len(realization_label), 100)
+        self.assertIn(str(self.realization.pk), realization_label)
+        self.assertNotIn(self.activity.name, realization_label)
+        self.assertContains(response, 'title="{}"'.format(self.activity.name))
+        self.assertContains(response, 'title="{} — {}"'.format(self.group.short_name, self.group.name))
+
+    def test_long_group_options_keep_distinguishing_names_and_ids(self):
+        from friprosveta.solver_forms import _group_label
+
+        first = Group.objects.create(groupset=self.groupset, short_name="1_BUN-RI_LV_" + "A" * 42,
+                                     name="First group", size=15)
+        second = Group.objects.create(groupset=self.groupset, short_name="1_BUN-RI_LV_" + "B" * 42,
+                                      name="Second group", size=15)
+        self.assertNotEqual(_group_label(first), _group_label(second))
+        self.assertIn(str(first.pk), _group_label(first))
+        self.assertIn("A" * 16, _group_label(first))
+
     def test_scheduling_scope_requires_superuser(self):
         self._login_regular()
 
@@ -5142,9 +5180,12 @@ class FillGroupsTest(TestCase):
     #                      "Students from g1 should not be moved")
 
 
+@override_settings(SITE_ID=None)
 class MultiSiteTest(TestCase):
     def setUp(self):
         TestCase.setUp(self)
+        Site.objects.clear_cache()
+        self.addCleanup(Site.objects.clear_cache)
         self.request_factory = RequestFactory()
         self.server_name = "urnik.fri.uni-lj.si"
 
@@ -6609,9 +6650,13 @@ class NotebookWorkflowCommandsTest(TestCase):
 
         self.assertIn("MISSING_TEACHER: NOTEBOOK101", output.getvalue())
 
-    def test_teacher_activity_form_saves_on_site_cycles_to_najave(self):
+    def test_teacher_activity_form_cannot_change_delivery_via_legacy_onsite_field(self):
         from friprosveta.forms import ActivityMinimalForm
 
+        self.activity.type = "LV"
+        self.activity.save(update_fields=("type",))
+        self.lecture_type.short_name = "LV"
+        self.lecture_type.save(update_fields=("short_name",))
         teacher = Teacher.objects.create(
             user=User.objects.create_user("notebook-cycle-teacher"),
             code="NB_CYCLE",
@@ -6647,7 +6692,7 @@ class NotebookWorkflowCommandsTest(TestCase):
 
         entry.refresh_from_db()
         self.activity.refresh_from_db()
-        self.assertEqual(entry.cycles_on_site, 1)
+        self.assertEqual(entry.cycles_on_site, 2)
         self.assertIsNone(self.activity.cycles_on_site)
 
     def test_remove_pad_groups_removes_only_lecture_pad_assignments(self):

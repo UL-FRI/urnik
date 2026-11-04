@@ -11,6 +11,8 @@ All selectable querysets are scoped to a timetable so an operator cannot
 attach a constraint to activities, realizations, teachers or groups belonging
 to a different timetable.
 """
+from textwrap import shorten
+
 from django import forms
 
 from friprosveta.models import Activity as FriActivity, ManualActivity, SolverWeightSettings
@@ -28,6 +30,73 @@ from timetable.models import (
     WEEKDAYS,
     WORKHOURS,
 )
+
+
+class _SolverChoiceTitles:
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        instance = getattr(value, "instance", None)
+        if instance is not None:
+            if isinstance(instance, Activity):
+                full_label = instance.name
+            elif isinstance(instance, Group):
+                full_label = "{} — {}".format(instance.short_name, instance.name)
+            else:
+                full_label = str(instance)
+            option["attrs"]["title"] = full_label
+        return option
+
+
+class SolverSelect(_SolverChoiceTitles, forms.Select):
+    pass
+
+
+class SolverSelectMultiple(_SolverChoiceTitles, forms.SelectMultiple):
+    pass
+
+
+def _short_label(text, width):
+    return shorten(str(text), width=width, placeholder="…")
+
+
+def _activity_label(activity):
+    return "{} — {} (#{})".format(
+        activity.type, _short_label(activity.short_name or activity.name, 44), activity.pk,
+    )
+
+
+def _realization_label(realization):
+    teachers = ", ".join(str(teacher) for teacher in realization.teachers.all())
+    groups = ", ".join(group.short_name for group in realization.groups.all())
+    return "#{} — {} — {} — {}".format(
+        realization.pk, _short_label(realization.activity.short_name or realization.activity.name, 24),
+        _short_label(teachers or "No teacher", 26), _short_label(groups or "No group", 28),
+    )
+
+
+def _group_label(group):
+    name = group.short_name
+    if len(name) > 48:
+        name = "{}…{}".format(name[:28], name[-16:])
+    return "{} ({}) #{}".format(name, group.size, group.pk)
+
+
+def _subject_label(subject):
+    return "{} — {}".format(subject.code, _short_label(subject.name, 52))
+
+
+def _module_label(module):
+    return "{} (#{})".format(_short_label(module.name, 48), module.pk)
+
+
+def _compact_choice(field, label_from_instance):
+    field.label_from_instance = label_from_instance
+    widget = field.widget
+    if isinstance(widget, forms.SelectMultiple):
+        field.widget = SolverSelectMultiple(attrs=widget.attrs)
+    elif isinstance(widget, forms.Select):
+        field.widget = SolverSelect(attrs=widget.attrs)
+    field.widget.choices = field.choices
 
 
 class SchedulingScopeActivityForm(forms.ModelForm):
@@ -90,6 +159,8 @@ class ManualActivityForm(forms.ModelForm):
         self.fields["required_rooms"].queryset = _classroom_queryset(timetable)
         self.fields["fixed_room"].queryset = _classroom_queryset(timetable)
         self.fields["requirements"].queryset = Resource.objects.filter(archived=False)
+        _compact_choice(self.fields["subject"], _subject_label)
+        _compact_choice(self.fields["groups"], _group_label)
 
     def clean(self):
         cleaned = super().clean()
@@ -225,7 +296,7 @@ def _activity_queryset(timetable):
 def _realization_queryset(timetable):
     return ActivityRealization.objects.filter(
         activity__activityset=timetable.activityset
-    ).order_by("activity__name")
+    ).select_related("activity").prefetch_related("teachers__user", "groups").order_by("activity__name")
 
 
 def _teacher_queryset(timetable):
@@ -243,6 +314,7 @@ def _group_queryset(timetable):
         Group.objects.filter(groupset=timetable.groupset)
         .exclude(short_name="VSI_PADALCI")
         .exclude(short_name__endswith="_PAD")
+        .exclude(short_name__contains="_PAD_")
         .distinct()
         .order_by("short_name")
     )
@@ -294,6 +366,8 @@ class ActivityBeforeRelationForm(forms.Form):
         activities = _activity_queryset(timetable)
         self.fields["before_activity"].queryset = activities
         self.fields["after_activities"].queryset = activities
+        for field_name in ("before_activity", "after_activities"):
+            _compact_choice(self.fields[field_name], _activity_label)
 
     def clean(self):
         cleaned = super().clean()
@@ -324,11 +398,13 @@ class StudyModuleForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["activities"].queryset = _activity_queryset(timetable)
         self.fields["activities"].widget.attrs["size"] = "10"
+        _compact_choice(self.fields["activities"], _activity_label)
         modules = StudyModule.objects.filter(timetable=timetable)
         if self.instance.pk:
             modules = modules.exclude(pk=self.instance.pk)
         self.fields["non_overlapping_with"].queryset = modules
         self.fields["non_overlapping_with"].widget.attrs["size"] = "8"
+        _compact_choice(self.fields["non_overlapping_with"], _module_label)
         self.fields["activities"].help_text = (
             "Every selected activity must not overlap with the others in this module."
         )
@@ -414,6 +490,9 @@ class SolverConstraintForm(forms.ModelForm):
             widget=forms.SelectMultiple(attrs={"size": "6"}),
             help_text="Groups belonging to this timetable's groupset.",
         )
+        for name, label in (("activities", _activity_label), ("realizations", _realization_label),
+                            ("groups", _group_label)):
+            _compact_choice(self.fields[name], label)
 
         if category == "workload":
             self.fields["value"] = forms.IntegerField(

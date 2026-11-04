@@ -1,0 +1,41 @@
+{% extends "friprosveta/solver_base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Balance course exercise cycles" %}{% endblock %}
+{% block solver_body %}
+<h1>{% trans "Balance course exercise cycles" %}: {{ timetable.name }}</h1>
+<p><a href="{% url 'solver_dashboard' timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
+<p>{% trans "Create course-specific exercise groups without changing shared first-year groups, other subjects, or allocation times and rooms. Every scheduled cycle must already exist; students are balanced within one student of each other." %}</p>
+{% if messages %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}
+  <button type="submit" name="action" value="preview">{% trans "Preview balance" %}</button>
+</form>
+{% if plan %}
+  <h2>{% trans "Balance preview" %}</h2>
+  <p>{{ plan.students }} {% trans "non-PAD students" %}; {{ plan.authorized_cycles }} {% trans "Studis cycles" %}; {{ plan.scheduled_cycles }} {% trans "scheduled cycles" %}.</p>
+  {% for warning in plan.warnings %}<p role="status">{{ warning }}</p>{% endfor %}
+  {% if plan.removed_attendees %}
+    <h3>{% trans "Exercise attendance removed without current regular enrollment" %}</h3>
+    <ul>{% for row in plan.removed_attendees %}<li>{% trans "Student record" %} #{{ row.student }} → {% trans "Cycle" %} #{{ row.realization }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if plan.error %}<p role="alert">{{ plan.error }}</p>
+  {% else %}
+    <div class="solver-table-scroll"><table><thead><tr><th>{% trans "Cycle" %}</th><th>{% trans "Students" %}</th></tr></thead><tbody>
+    {% for rid, count in plan.loads.items %}<tr><td>#{{ rid }}</td><td>{{ count }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if plan.new_clashes %}
+      <h3>{% trans "New timetable overlaps needing confirmation" %} ({{ plan.new_clashes|length }})</h3>
+      <div class="solver-table-scroll"><table><thead><tr><th>{% trans "Student number" %}</th><th>{% trans "New exercise" %}</th><th>{% trans "Conflicts with" %}</th><th>{% trans "Minutes" %}</th></tr></thead><tbody>
+      {% for clash in clash_display %}<tr><td>{{ clash.student_number }}</td><td>#{{ clash.realization }} · {{ clash.new_time }}</td><td>{{ clash.other_subject }} · {{ clash.other_time }}</td><td>{{ clash.minutes }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% endif %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="subject_code" value="{{ form.cleaned_data.subject_code }}">
+      <input type="hidden" name="kind" value="{{ form.cleaned_data.kind }}">
+      <input type="hidden" name="time_limit" value="{{ form.cleaned_data.time_limit }}">
+      <input type="hidden" name="fingerprint" value="{{ plan.fingerprint }}">
+      {% if plan.new_clashes %}<label><input type="checkbox" name="accept_clashes"> {% trans "I accept the new student timetable overlaps listed above." %}</label>{% endif %}
+      <p><button type="submit" name="action" value="apply">{% trans "Apply this balance" %}</button></p>
+    </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -82,16 +82,22 @@ class CycleChangeForm(forms.Form):
     day = forms.ChoiceField(label=_("Day"), choices=(("", "---"), *WEEKDAYS), required=False)
     start = forms.ChoiceField(label=_("Start time"), choices=(("", "---"), *WORKHOURS), required=False)
     room = CycleRoomChoiceField(queryset=Classroom.objects.none(), required=False, widget=CompactCycleSelect)
+    allow_retirement_clashes = forms.BooleanField(
+        required=False, label=_("Allow new student clashes when retiring this cycle"),
+        help_text=_("Course managers and staff only. Preview will list each new clash before you confirm."),
+    )
 
     def __init__(self, *args, reconciler, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["activity"].queryset = reconciler.activities.order_by("type", "pk")
-        teacher_codes = reconciler.config.timetable_set.teachersubjectcycles_set.filter(
+        if self.fields["activity"].queryset.count() == 1:
+            self.fields["activity"].initial = self.fields["activity"].queryset.first().pk
+        rows = list(reconciler.config.timetable_set.teachersubjectcycles_set.filter(
             subject_code=reconciler.subject.code
-        ).values_list("teacher_code", flat=True)
+        ))
         from django.db.models import Q
         teachers = Teacher.objects.filter(
-            Q(code__in=teacher_codes) | Q(activity_realizations__activity__in=reconciler.activities)
+            Q(pk__in=reconciler._teacher_ids(rows).values()) | Q(activity_realizations__activity__in=reconciler.activities)
         ).distinct().order_by("user__last_name", "pk")
         realizations = ActivityRealization.objects.filter(activity__in=reconciler.activities)
         if not reconciler.manager:
@@ -99,6 +105,7 @@ class CycleChangeForm(forms.Form):
             realizations = realizations.filter(teachers=reconciler.actor_teacher)
             self.fields["operation"].choices = (("add", _("Add missing cycle")), ("schedule", _("Schedule existing cycle")), ("retire", _("Retire surplus cycle")))
             self.fields["replacement_teacher"].widget = forms.HiddenInput()
+            self.fields["allow_retirement_clashes"].widget = forms.HiddenInput()
         self.fields["teacher"].queryset = teachers
         self.fields["replacement_teacher"].queryset = teachers if reconciler.manager else Teacher.objects.none()
         self.fields["realization"].queryset = realizations.distinct().order_by("pk")
@@ -109,19 +116,22 @@ class CycleChangeForm(forms.Form):
         self.fields["room"].queryset = reconciler.timetable.classroomset.classrooms.order_by("short_name") if reconciler.timetable.classroomset_id else Classroom.objects.none()
         if reconciler.actor_teacher:
             self.fields["teacher"].initial = reconciler.actor_teacher.pk
+        elif teachers.count() == 1:
+            self.fields["teacher"].initial = teachers.first().pk
         self.fields['teacher'].label = pgettext_lazy('exercise cycles', 'Teacher')
         self.fields['replacement_teacher'].label = _('Replacement teacher')
         self.fields['start'].label = _('Start time')
         self.fields['room'].label = _('Classroom')
-        # The browser populates these only from live server-checked availability.
-        # Widget attributes affect rendering, not server-side POST validation.
+        # The slot list supplies a complete choice; server-side choice validation
+        # and the preview/apply checks remain authoritative.
         for name in ('day', 'start', 'room'):
-            self.fields[name].widget.attrs['disabled'] = True
+            self.fields[name].widget = forms.HiddenInput()
 
     def parameters(self):
         values = self.cleaned_data
         return {key: value.pk if hasattr(value, "pk") else value
-                for key, value in values.items() if key != "operation"}
+                for key, value in values.items() if key != "operation"
+                and (key != "allow_retirement_clashes" or values.get("operation") == "retire")}
 
     def clean(self):
         values = super().clean()
@@ -129,6 +139,8 @@ class CycleChangeForm(forms.Form):
             self.add_error("realization", _("Select an existing cycle."))
         if values.get("operation") == "transfer" and not values.get("replacement_teacher"):
             self.add_error("replacement_teacher", _("Select a replacement teacher."))
+        if values.get("allow_retirement_clashes") and values.get("operation") != "retire":
+            self.add_error("allow_retirement_clashes", _("Clash override is available only for retiring a cycle."))
         return values
 
 

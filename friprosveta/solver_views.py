@@ -58,6 +58,7 @@ from .solver_summary import active_rule_sources
 from .solver_run_views import get_solver_generation_status
 from .studis_workflow_views import get_studis_workflow_status
 from .services.manual_activities import apply_manual_activities, remove_manual_activity
+from .services.course_delivery import pending_course_requests
 
 
 def _require_staff(user):
@@ -132,6 +133,7 @@ def solver_dashboard(request, timetable_slug):
             "generation_status": generation_status,
             "studis_workflow_status": studis_workflow_status,
             "automatic_rule_sources": active_rule_sources(timetable),
+            "pending_course_delivery": pending_course_requests(timetable),
         },
     )
 
@@ -166,14 +168,30 @@ def manual_activity_edit(request, timetable_slug, pk=None):
     entry = (
         get_object_or_404(ManualActivity, pk=pk, timetable=timetable) if pk is not None else None
     )
-    form = ManualActivityForm(request.POST or None, instance=entry, timetable=timetable)
+    initial = None
+    if entry is None and request.method == "GET" and "copy" in request.GET:
+        try:
+            source_id = int(request.GET["copy"])
+        except ValueError:
+            raise Http404("Invalid manual activity ID.") from None
+        source = get_object_or_404(ManualActivity, pk=source_id, timetable=timetable)
+        initial = {
+            "subject": source.subject_id, "lecture_type": source.lecture_type_id,
+            "name": source.name, "duration": source.duration, "enabled": source.enabled,
+            "teachers": list(source.teachers.values_list("pk", flat=True)),
+            "groups": list(source.groups.values_list("pk", flat=True)),
+            "locations": list(source.locations.values_list("pk", flat=True)),
+            "requirements": list(source.requirements.values_list("pk", flat=True)),
+            "required_rooms": list(source.required_rooms.values_list("pk", flat=True)),
+        }
+    form = ManualActivityForm(request.POST or None, instance=entry, timetable=timetable, initial=initial)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             entry = form.save(commit=False)
             entry.timetable = timetable
             entry.save()
             form.save_m2m()
-            apply_manual_activities(timetable)
+            apply_manual_activities(timetable, entry_ids=[entry.pk])
         messages.success(request, "Manual activity configuration saved and applied.")
         return redirect("manual_activity_list", timetable_slug=timetable_slug)
     return render(

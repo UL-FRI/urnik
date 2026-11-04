@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n static %}
+{% block title %}{% trans "Activity time preferences" %} — {{ activity.short_name }}{% endblock %}
+{% block media %}
+{{ form.media }}
+{% include "friprosveta/_preference_styles.html" %}
+<link rel="stylesheet" href="{% static 'css/activity_time_preferences.css' %}">
+<script src="{% static 'js/activity_time_preferences.js' %}" defer></script>
+{% endblock %}
+{% block body %}
+<div class="preference-page activity-time-page">
+    <p><a href="{% url 'teacher_single_preferences' timetable_slug=timetable.slug teacher_id=teacher.pk %}">← {% trans "Back to teacher settings" %}</a></p>
+    <h1>{% trans "Activity time preferences" %}</h1>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    {% include "friprosveta/_activity_time_editor.html" %}
+</div>
+{% endblock %}
