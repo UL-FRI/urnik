@@ -6,6 +6,9 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("timetable", "0003_auto_20180930_2347"),
+        # The old friprosveta.Group subclass defined this field too. Remove
+        # that subclass before adding the field to its timetable.Group parent.
+        ("friprosveta", "0003_auto_20180930_2347"),
     ]
 
     operations = [

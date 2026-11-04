@@ -11,6 +11,7 @@ class CycleSourceSnapshot(models.Model):
     semester = models.PositiveSmallIntegerField()
     revision = models.CharField(max_length=64)
     entries = models.JSONField(default=list)
+    manager_codes = models.JSONField(default=list)
     previous_entries = models.JSONField(default=list)
     imported_at = models.DateTimeField(auto_now_add=True)
     checked_at = models.DateTimeField(auto_now_add=True)

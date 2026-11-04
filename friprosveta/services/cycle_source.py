@@ -50,6 +50,7 @@ def refresh_cycle_source(timetable_set, year, semester, *, subject_codes=None, a
         ))
     selected &= set(Subject.objects.filter(code__in=selected).values_list("code", flat=True))
     totals = defaultdict(lambda: defaultdict(Decimal))
+    managers = defaultdict(set)
     seen_offerings = set()
     for course in cycles:
         offering_id = _offering_id(course["izvajanje_id"])
@@ -60,7 +61,10 @@ def refresh_cycle_source(timetable_set, year, semester, *, subject_codes=None, a
             raise ValueError(_("Studis returned an inconsistent or duplicate offering."))
         seen_offerings.add(offering_id)
         for entry in course["izvajalci"]:
-            kind = STUDIS_TYPES.get(int(entry["tip_izvajanja"]["id"]))
+            teaching_type = int(entry["tip_izvajanja"]["id"])
+            if teaching_type == 7:  # Nosilec: the Studis course holder.
+                managers[code].add(str(entry["delavec_sifra"]))
+            kind = STUDIS_TYPES.get(teaching_type)
             if kind is None:
                 continue
             style_data = entry.get("cikli_dvojni")
@@ -74,6 +78,8 @@ def refresh_cycle_source(timetable_set, year, semester, *, subject_codes=None, a
             if (not amount.is_finite() or amount < 0 or amount > Decimal("999999999999999.999")
                 or amount != amount.quantize(Decimal(".001"))):
                 raise ValueError(_("Studis cycle counts must be nonnegative with at most three decimal places."))
+            if teaching_type == 7 and amount == 0:
+                continue  # A holder need not have any lecture teaching credits.
             totals[code][(str(entry["delavec_sifra"]), kind, style)] += amount
     # A missing source record is not treated as a zero entitlement. An explicit
     # offering with an empty izvajalci list is the authoritative zero case.
@@ -92,7 +98,9 @@ def refresh_cycle_source(timetable_set, year, semester, *, subject_codes=None, a
                 {"teacher": teacher, "type": kind, "style": style, "cycles": format(amount.normalize(), "f")}
                 for (teacher, kind, style), amount in sorted(totals[code].items())
             ]
-            revision = digest({"year": int(year), "semester": int(semester), "entries": normalized})
+            manager_codes = sorted(managers[code])
+            revision = digest({"year": int(year), "semester": int(semester),
+                               "entries": normalized, "manager_codes": manager_codes})
             current = list(TeacherSubjectCycles.objects.select_for_update().filter(
                 timetable_set=timetable_set, subject_code=code,
             ).order_by("pk"))
@@ -106,7 +114,7 @@ def refresh_cycle_source(timetable_set, year, semester, *, subject_codes=None, a
             if latest is None or latest.revision != revision:
                 latest = CycleSourceSnapshot.objects.create(
                     timetable_set=timetable_set, subject_code=code, year=year, semester=semester,
-                    revision=revision, entries=normalized, imported_by=actor,
+                    revision=revision, entries=normalized, manager_codes=manager_codes, imported_by=actor,
                     previous_entries=[{
                         "id": row.pk, "teacher": row.teacher_code, "lecture_type": row.lecture_type,
                         "style": row.instruction_type, "cycles": str(row.cycles),

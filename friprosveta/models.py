@@ -93,13 +93,13 @@ class ManualActivity(models.Model):
     )
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=("timetable", "subject", "lecture_type"),
-                name="unique_manual_activity_per_timetable_subject_type",
-            )
-        ]
         ordering = ("subject__code", "lecture_type__short_name")
+
+    def clean(self):
+        if self.fixed_room_id and self.lecture_type_id and self.fixed_room.is_virtual and self.lecture_type.short_name not in ("LV", "AV", "LAB"):
+            from django.core.exceptions import ValidationError
+            from django.utils.translation import gettext
+            raise ValidationError({"fixed_room": gettext("Only exercise activities can be taught online.")})
 
     def __str__(self):
         return "{} {} ({})".format(
@@ -442,68 +442,15 @@ class Activity(timetable.models.Activity):
 
     def create_realizations_from_najave(self, timetable_set=None, force=False):
         """
-        Create realizations (empty) from najave. No previous realizations must exists.
-        Only teachers are assigned to newly created objects.
-        :param timetable_set: create realizations from najave for the given timetable set.
-        If none the first timetable set that contains activityset for the current activity is used.
-        :param force: delete previous realizations before creating new ones.
-        :return: list of new realizations
+        Create teacher-assigned realizations from imported najave, without groups.
+        Existing realizations and manual activities are skipped. Pass force=True
+        to replace generated realizations atomically after validating their plan.
+        If timetable_set is omitted, exactly one containing set must exist.
+        Return the list of newly created realizations.
         """
-        logger.info("Creating realizations from najave for {0}".format(self))
-        logger.debug("tt_set: {0}".format(timetable_set))
-        logger.debug("force: {0}".format(force))
+        from .services.realization_creation import create_realizations_from_najave
 
-        if not force:
-            assert self.realizations.count() == 0
-        else:
-            self.realizations.filter(activity__type=self.type).delete()
-            logger.debug("Removed old realizations")
-
-        if timetable_set is None:
-            timetable_set = (
-                self.activityset.timetable_set.first().timetable_sets.first()
-            )
-            logger.debug("Chaged timetable_set value to {0}".format(timetable_set))
-
-        cycles = frinajave.models.TeacherSubjectCycles.realizations(
-            self.subject.code, timetable_set, [self.lecture_type]
-        )
-        logger.debug("Got cycles {0}".format(cycles))
-        for key, value in cycles.items():
-            logger.debug("Processing entry {0}, {1}".format(key, value))
-            lecture_type_short_name, instruction_style = key
-            dict_key = lecture_type_short_name, instruction_style[1]
-            d = dict(frinajave.models.ACTIVITY_TEACHERS_SIZE)
-            intended_size = d[dict_key][1]
-            logger.debug("Calculated intended size {0}".format(intended_size))
-            for teachers_on_realization in value:
-                teachers = []
-                for teacher_code in teachers_on_realization:
-                    for code in teacher_code.split(","):
-                        try:
-                            teacher = Teacher.objects.get(code=code)
-                            teachers.append(teacher)
-                        except Teacher.DoesNotExist as e:
-                            logger.exception(
-                                "Teacher with code {0} does not exists".format(code)
-                            )
-                            raise
-                        except Teacher.MultipleObjectsReturned as e:
-                            logger.exception(
-                                "Multiple teachers with code {0}".format(code)
-                            )
-                            raise
-
-                ar = ActivityRealization(
-                    activity=self,
-                    intended_size=intended_size,
-                )
-                ar.save()
-                ar.teachers.add(*teachers)
-                ar.save()
-                self.teachers.add(*teachers)
-                logger.debug("Add teachers {0}".format(teachers))
-        logger.info("Created realizations from najave")
+        return create_realizations_from_najave(self, timetable_set, force)
 
 
 class Study(models.Model):
@@ -541,16 +488,16 @@ class ActivityRealization(timetable.models.ActivityRealization):
     @property
     def students(self):
         """
-        Return the set of students enrolled on this realization.
+        Return distinct attendees, honoring explicit schedule overrides.
         """
-        return Student.objects.filter(groups__in=list(self.groups.all()))
+        return Student.attending([self.pk])
 
     @property
     def tip_skupin(self):
-        """Try to gues whether group is small or big.
+        """Infer teaching style from group/intended size and teacher count.
         :return: entry in REALIZATIONSIZES
         """
-        n = self.n_students
+        n = self.size
         d = {i[0]: i for i in REALIZATIONSIZES}
         n_teachers = self.teachers.count()
         if n < 24 and n_teachers == 1:
@@ -785,6 +732,14 @@ class Student(models.Model):
         timetable.models.ActivityRealization, related_name="followers"
     )
 
+    @classmethod
+    def attending(cls, realizations):
+        """Match student timetable attendance: explicit follows replace groups."""
+        return cls.objects.filter(
+            Q(follows__in=realizations)
+            | Q(follows__isnull=True, groups__realizations__in=realizations)
+        ).distinct()
+
     # Get study from student enrollments
     def study(self, timetable):
         studies = defaultdict(int)
@@ -901,6 +856,16 @@ class Student(models.Model):
         return Student.objects.get(
             name__iexact=user.first_name, surname__iexact=user.last_name
         )
+
+
+class StudentNumberAlias(models.Model):
+    """Student numbers retained across Studis renumbering and identity merges."""
+
+    number = models.CharField(max_length=8, unique=True)
+    student = models.ForeignKey(Student, related_name="number_aliases", on_delete=models.CASCADE)
+
+    def __str__(self):
+        return self.number
 
 
 class StudentEnrollment(models.Model):
@@ -1109,14 +1074,19 @@ class Subject(models.Model):
         return len(group_set)
 
     def number_of_unallocated_students(self, type, timetable):
-        """
-        How many students are there in not assigned groups.
-        :param type:
-        :param timetable:
-        :return:
-        """
-        group_set = self.unallocated_groups(type, timetable)
-        return sum((group.size for group in group_set))
+        """Enrolled students without attendance at a scheduled cycle of this type."""
+        activities = self.activities.filter(type=type, activityset=timetable.activityset)
+        if not activities.exists():
+            return 0
+        enrollments = StudentEnrollment.objects.filter(subject=self, groupset=timetable.groupset)
+        if type in ('LV', 'AV', 'LAB'):
+            enrollments = enrollments.exclude(study__short_name='PAD')
+        scheduled = ActivityRealization.objects.filter(
+            activity__in=activities, allocations__timetable=timetable,
+        )
+        return Student.objects.filter(pk__in=enrollments.values('student_id')).exclude(
+            pk__in=Student.attending(scheduled).values('pk'),
+        ).count()
 
     def cyclesForTeacher(self, teacher, type, tt):
         """

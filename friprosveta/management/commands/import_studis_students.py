@@ -1,8 +1,10 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 
-from friprosveta.models import Student, StudentEnrollment, Study, Subject, Timetable
+from friprosveta.models import Student, StudentEnrollment, StudentNumberAlias, Study, Subject, Timetable
 from friprosveta.studis import Najave, Sifranti, Studenti, Studij
+from timetable.models import ActivityRealization
 
 
 def get_parents(studijsko_drevo, entry_id, type_=5):
@@ -123,14 +125,99 @@ Year is the first part in current studijsko leto 2014/2015 -> 2014."""
         self.studijsko_drevo = {(e["id"], e["type"]): e for e in studijsko_drevo}
         # self.stderr.write("{}".format(self.studijsko_drevo))
         self.padstudy = Study.objects.get(short_name="PAD")
-        with transaction.atomic():
-            self.enrol_students(timetable)
+        self.enrol_students(timetable)
         # regular_studies_subjects = self.getRegularSubjects(timetable)
         # Commented out by Gregor, not needed on UniTime
         # crossections.fixRegularSubjectsEnrollments(
         #     timetable, regular_studies_subjects, padstudy
         # )
 
+    @staticmethod
+    def _remember_number(student, number):
+        alias, _created = StudentNumberAlias.objects.get_or_create(number=number, defaults={"student": student})
+        if alias.student_id != student.pk:
+            raise CommandError("Student number {} has conflicting identities; reconcile them before importing.".format(number))
+
+    def _merge_student(self, student, duplicate):
+        """Retain attendance and history when Studis identifies duplicate records."""
+        student_follows = set(student.follows.values_list("pk", flat=True))
+        duplicate_follows = set(duplicate.follows.values_list("pk", flat=True))
+        if student_follows or duplicate_follows:
+            # Explicit follows suppress all group-derived attendance. Snapshot
+            # each record's effective attendance before combining their groups.
+            if not student_follows:
+                student_follows.update(ActivityRealization.objects.filter(groups__students=student)
+                                       .values_list("pk", flat=True))
+            if not duplicate_follows:
+                duplicate_follows.update(ActivityRealization.objects.filter(groups__students=duplicate)
+                                         .values_list("pk", flat=True))
+            student.follows.add(*(student_follows | duplicate_follows))
+        student.groups.add(*duplicate.groups.values_list("pk", flat=True))
+        duplicate.enrolled_subjects.update(student=student)
+        duplicate.initiated_exchanges.update(initiator_student=student)
+        duplicate.requested_exchange_finalizations.update(requested_finalizer_student=student)
+        duplicate.number_aliases.update(student=student)
+        self._remember_number(student, duplicate.studentId)
+        duplicate.delete()
+
+    def _resolve_student(self, entry):
+        """Match UPN first, allowing Studis to correct a number's stored UPN."""
+        number = entry["vpisna_stevilka"].strip()
+        upn = (entry.get("upn") or "").strip().lower()
+        aliases = StudentNumberAlias.objects.filter(number=number).values("student_id")
+        query = Q(studentId=number) | Q(pk__in=aliases)
+        if upn:
+            query |= Q(upn__iexact=upn)
+        matches = list(Student.objects.select_for_update().filter(query).order_by("pk"))
+        numbered = next((s for s in matches if s.studentId == number), None)
+        known_upns = {(s.upn or "").strip().lower() for s in matches} - {""}
+        if not upn and len(known_upns) > 1:
+            raise CommandError(
+                "Student number {} has conflicting identities (UPNs: {}). "
+                "Reconcile them before importing.".format(number, ", ".join(sorted(known_upns)))
+            )
+        identified = [s for s in matches if (s.upn or "").strip().lower() in ({upn} if upn else known_upns)]
+        aliased_ids = set(aliases.values_list("student_id", flat=True))
+        aliased = next((s for s in matches if s.pk in aliased_ids), None)
+        student = identified[0] if identified else (aliased or numbered)
+        if student is None:
+            student = Student.objects.create(
+                studentId=number, upn=upn or None, name=entry["ime"], surname=entry["priimek"],
+            )
+            self._remember_number(student, number)
+            return student
+        # The incoming Studis UPN takes precedence over a stored UPN on the
+        # number or its alias. Keep the incoming UPN owner's primary key when
+        # one exists; otherwise correct the numbered record in place.
+        for duplicate in matches:
+            if duplicate.pk != student.pk:
+                duplicate_number = duplicate.studentId
+                self._merge_student(student, duplicate)
+                self.stdout.write("Merged student number {} into UPN {}.".format(duplicate_number, upn))
+        previous_number = student.studentId
+        previous_upn = student.upn
+        self._remember_number(student, previous_number)
+        self._remember_number(student, number)
+        values = {"name": entry["ime"], "surname": entry["priimek"]}
+        if upn:
+            # A UPN-less historical alias can contribute enrollments without
+            # replacing the current number last supplied with this identity.
+            values["studentId"] = number
+            values["upn"] = upn
+        changed = [field for field, value in values.items() if getattr(student, field) != value]
+        for field in changed:
+            setattr(student, field, values[field])
+        if changed:
+            student.save(update_fields=changed)
+        if student.studentId != previous_number:
+            self.stdout.write("Updated student number {} -> {} for UPN {}.".format(previous_number, number, upn))
+        if previous_upn and student.upn != previous_upn:
+            self.stdout.write("Updated UPN {} -> {} for student number {} from Studis.".format(
+                previous_upn, student.upn, number,
+            ))
+        return student
+
+    @transaction.atomic
     def enrol_students(
         self, current_timetable, enrollment_types=[1, 4, 26, 41, 42, 43, 47]
     ):
@@ -138,13 +225,33 @@ Year is the first part in current studijsko leto 2014/2015 -> 2014."""
         Enroll students to subjects for current timetable.
         """
         regular_enrollments = [4, 26]
-        # Remove current enrollments
+        # Later Studis sources still replace earlier versions of the same
+        # enrollment number. Different numbers with one UPN contribute to the
+        # same person's enrollments instead of erasing each other's courses.
+        latest = {}
+        for index, entry in enumerate(self.students):
+            number = entry["vpisna_stevilka"].strip()
+            previous = latest.get(number)
+            upn = (entry.get("upn") or "").strip().lower()
+            previous_upn = previous[1]["upn"] if previous else ""
+            # Studis source precedence applies to UPN corrections too. A
+            # missing value retains the most recent non-empty source value.
+            latest[number] = (index, {**entry, "upn": upn or previous_upn})
+        students = [entry for _index, entry in sorted(latest.values(), key=lambda item: item[0])]
+
         groupset = current_timetable.groupset
         StudentEnrollment.objects.filter(groupset=groupset).delete()
+        # Complete every identity merge before writing this import's enrollments.
+        # A later row may merge records resolved earlier, so use their final
+        # alias owners rather than retaining potentially deleted student objects.
+        for student in students:
+            self._resolve_student(student)
+        student_pks = dict(StudentNumberAlias.objects.filter(number__in=latest)
+                           .values_list("number", "student_id"))
+
         subjects_not_found = []
         fallback_study = Study.objects.get(short_name="PAD")
-
-        for student in self.students:
+        for student in students:
             # json.dump(student, self.stderr)
             study_short_name, classyear = get_study_classyear(
                 self.studijsko_drevo, student["id_izvajanje_studija"]
@@ -162,24 +269,8 @@ Year is the first part in current studijsko leto 2014/2015 -> 2014."""
 
             studis_enrollment_type_id = student["id_tip_vpisa"]
             student_id = student["vpisna_stevilka"].strip()
-            student_name = student["ime"]
-            student_surname = student["priimek"]
-            student_upn = student.get("upn")
             source = student.get("source", None)
-            database_student = Student.objects.get_or_create(studentId=student_id)[0]
-            # Update name and surname if changed
-            if (
-                database_student.name != student_name
-                or database_student.surname != student_surname
-            ):
-                database_student.name = student_name
-                database_student.surname = student_surname
-                database_student.save()
-            if student_upn:
-                student_upn = student_upn.strip()
-                if database_student.upn != student_upn:
-                    database_student.upn = student_upn
-                    database_student.save(update_fields=["upn"])
+            database_student_id = student_pks[student_id]
             subjects_to_enroll = []
             for entry in student["predmetnik"]:
                 if (not entry["opravlja_vaje"]) and (not entry["opravlja_predavanja"]):
@@ -218,9 +309,6 @@ with code {0} in database.".format(
                 # if subjects.count() == 0:
                 #    self.stdout.write("Subject with code {0} missing from the current timetable".format(subject))
                 #    continue
-            StudentEnrollment.objects.filter(
-                groupset=groupset, student=database_student
-            ).delete()
             for subject in subjects_to_enroll:
                 enrollment_study = study
                 enrollment_classyear = int(classyear)
@@ -235,15 +323,11 @@ with code {0} in database.".format(
                     enrollment_study = self.padstudy
                     enrollment_classyear = 8
 
-                se = StudentEnrollment(
+                StudentEnrollment.objects.update_or_create(
                     groupset=groupset,
-                    student=database_student,
+                    student_id=database_student_id,
                     subject=subject,
-                    source=source,
-                    enrollment_type=studis_enrollment_type_id,
-                    study=enrollment_study,
-                    classyear=enrollment_classyear,
-                    regular_enrollment=not izredni,
+                    defaults={"source": source, "enrollment_type": studis_enrollment_type_id,
+                              "study": enrollment_study, "classyear": enrollment_classyear,
+                              "regular_enrollment": not izredni},
                 )
-
-                se.save()

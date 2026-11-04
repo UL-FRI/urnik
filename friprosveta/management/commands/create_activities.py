@@ -1,302 +1,221 @@
-import logging
 from collections import defaultdict
+from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import ObjectDoesNotExist
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from friprosveta.models import Activity, LectureType, Subject, Teacher
 from friprosveta.studis import Najave, Sifranti, Studij
 from timetable.models import ActivitySet, Location, PreferenceSet, Timetable
 
-logger = logging.getLogger(__name__)
+STUDIS_ACTIVITY_TYPES = {1: 'P', 2: 'AV', 3: 'LV', 4: 'SEM', 7: 'P', 8: 'LV'}
+HOUR_FIELDS = {'P': 'st_ur_predavanj', 'LV': 'st_ur_lab_vaj',
+               'AV': 'st_ur_avd_vaj', 'SEM': 'st_ur_seminarja'}
+
+
+def offering_id(value):
+    return str(value).rsplit('-', 1)[-1].strip()
+
+
+def activity_duration(kind, offering, *, separate_seminar=False):
+    """Studis semester hours become whole weekly hours over fifteen weeks.
+
+    Some LV announcements put all their hours in the seminar field. A null
+    lab field must not discard those hours. A separately announced SEM keeps
+    its own hours, rather than counting them again as labs or tutorials.
+    """
+    fields = [HOUR_FIELDS[kind]]
+    if kind == 'LV' and not separate_seminar:
+        fields.append('st_ur_seminarja')
+    hours = Decimal(0)
+    for name in fields:
+        value = offering.get(name)
+        if value is None:
+            continue
+        try:
+            amount = Decimal(str(value))
+        except (InvalidOperation, ValueError) as error:
+            raise ValueError(f'Invalid Studis hours: {name}={value!r}.') from error
+        if not amount.is_finite() or amount < 0:
+            raise ValueError(f'Invalid Studis hours: {name}={value!r}.')
+        hours += amount
+    if hours == 0:
+        return None
+    duration = hours / 15
+    if duration != int(duration):
+        raise ValueError(f'{hours} semester hours do not define a whole weekly duration over 15 weeks.')
+    return int(duration)
 
 
 class Command(BaseCommand):
-    args = "create_activities timetable_slug year semester"
-    help = """Create activities in the given timetable according to najave in studis.
-Usage: create_activities  timetable_slug year semester force
-Semester can be 1 (zimski), 2(poletni), 3(celoletni) or 4(blocni).
-When force option is enabled and no such timetable exists it will be created.
-Beware: all existing activities (and all its children) WILL BE DELETED.
-"""
+    help = ('Import Studis activity definitions and activity teachers for a semester. '
+            'Create missing activities; preserve existing realizations, allocations, groups and manual activities.')
 
     def add_arguments(self, parser):
-        parser.add_argument("timetable_slug", type=str)
-        parser.add_argument("year", type=int)
-        parser.add_argument("semester_id", type=str)
-
-        parser.add_argument(
-            "--force",
-            action="store_true",
-            dest="force",
-            help="Create timetable if it does not exists.",
-        ),
-
-        parser.add_argument(
-            "--subject_code",
-            dest="subject_code",
-            default=None,
-            help="Update activities only for the subject with given code.",
-        ),
-
-        parser.add_argument(
-            "--location",
-            nargs=1,
-            default="Večna pot FRI",
-            help='Location of the activities. Defaults to "Večna pot FRI".',
-        ),
+        parser.add_argument('timetable_slug')
+        parser.add_argument('year', type=int)
+        parser.add_argument('semester_id', type=str)
+        parser.add_argument('--force', action='store_true', help='Create the timetable if it does not exist.')
+        parser.add_argument('--subject_code', help='Import only this subject code.')
+        parser.add_argument('--location', default='Večna pot FRI')
+        parser.add_argument('--details', action='store_true', help='Show matched offering IDs, announced types and Studis hour fields.')
 
     def get_semester(self, year, semester_id):
-        sifranti = Sifranti()
-        semestri = sifranti.get_semestri(year)
-        semester = filter(lambda semester: semester["id"] == semester_id, semestri)
-        return list(semester)[0]
+        matches = [semester for semester in Sifranti().get_semestri(year)
+                   if str(semester['id']) == str(semester_id)]
+        if len(matches) != 1:
+            raise CommandError(f'No unique Studis semester {semester_id} for {year}.')
+        return matches[0]
 
     @transaction.atomic
     def handle(self, *args, **options):
-        logger.info("Entering handle")
-        if options["force"]:
-            logger.debug("Force is True")
-            tt = Timetable.objects.filter(slug=options["timetable_slug"])
-            assert len(tt) <= 1, "Timetable slug ({0}) should be unique.".format(
-                args[0]
-            )
-            if len(tt) == 1:
-                tt = tt[0]
-            else:
-                tt = Timetable(name=args[0], slug=args[0])
-                logger.debug("No timetable '{0}' found, creating one.".format(args[0]))
-                aset, created = ActivitySet.objects.get_or_create(name=args[0])
-                if created:
-                    logger.debug(
-                        "No activityset '{0}' found, creating.".format(args[0])
-                    )
-                    aset.save()
-                tt.activityset = aset
-                pset, created = PreferenceSet.objects.get_or_create(name=args[0])
-                if created:
-                    logger.debug(
-                        "No preferenceset '{0}' found, creating.".format(args[0])
-                    )
-                    pset.save()
-                tt.preferenceset = pset
-                tt.save()
+        slug = options['timetable_slug']
+        timetable = Timetable.objects.filter(slug=slug).first()
+        if timetable is None:
+            if not options['force']:
+                raise CommandError(f'Timetable {slug} does not exist.')
+            activityset, _ = ActivitySet.objects.get_or_create(name=slug, defaults={'slug': slug})
+            preferenceset, _ = PreferenceSet.objects.get_or_create(name=slug, defaults={'slug': slug})
+            timetable = Timetable.objects.create(name=slug, slug=slug, activityset=activityset,
+                                                 preferenceset=preferenceset)
+        try:
+            location = Location.objects.get(name=options['location'])
+        except Location.DoesNotExist as error:
+            raise CommandError(f'Location {options["location"]} does not exist.') from error
+        semester = self.get_semester(options['year'], options['semester_id'])
+        self.sync_activities_with_fri_najave(timetable, semester, options['year'], location,
+                                           options['subject_code'], details=options['details'])
 
-        else:
-            tt = Timetable.objects.get(slug=options["timetable_slug"])
-        location = Location.objects.get(name=options["location"])
-        subject = None
-        if options["subject_code"] is not None:
-            subject = options["subject_code"]
-
-        year = int(options["year"])
-        semester_id = int(options["semester_id"])
-        semester = self.get_semester(year, semester_id)
-        logger.debug("Got semester {}".format(semester))
-        self.sync_activities_with_fri_najave(tt, semester, year, location, subject)
-        logger.info("Exiting handle")
+    @staticmethod
+    def _hours_description(offerings):
+        return '; '.join('{}: {}'.format(row.get('id'), ', '.join(
+            f'{field}={row.get(field)!r}' for field in HOUR_FIELDS.values()
+        )) for row in offerings)
 
     @transaction.atomic
-    def sync_activities_with_fri_najave(
-        self, timetable, semester, year, location, update_subject
-    ):
-        """
-        Sinhronizira učitelje v najavah z učitelji v aktivnostih.
-        Če je potrebno, ustvari nove aktivnosti.
-        Starih aktivnosti, ki jih ni v najavah, ne pobriše.
-        Ce dodamo kodo predmeta, se posodobijo aktivnosti samo pri tem predmetu.
-        Ce je koda predmeta None, potem se posodobijo vse aktivnosti.
-        """
-        logger.info("Entering syncActivitiesWithFRINajave")
+    def sync_activities_with_fri_najave(self, timetable, semester, year, location, update_subject, *, details=False):
+        offerings = Studij(year).get_izvajanja()
+        announcements = Najave(year).get_predmeti_cikli()
+        if not isinstance(offerings, list) or not isinstance(announcements, list):
+            raise CommandError('Studis returned incomplete activity data.')
+        by_offering = defaultdict(list)
+        for offering in offerings:
+            if str(offering['semester']) == str(semester['id']):
+                by_offering[(str(offering['idpredmet']), offering_id(offering['id']))].append(offering)
 
-        def activity_name(subject, lecture_type):
-            name = "{0}({1})_{2}".format(
-                subject.name, subject.code, lecture_type.short_name
-            )
-            logger.debug("Generated name {}".format(name))
-            return name
-
-        def activity_short_name(subject, lecture_type):
-            name = "{0}_{1}".format(subject.short_name, lecture_type.short_name)
-            logger.debug("Generated sname {}".format(name))
-            return name
-
-        def get_teacher_codes(cikel, lecture_type_id):
-            logger.debug("Processing {}".format(cikel))
-            codes = set()
-            mapping_urnik_studis = {1: [1, 7], 2: [3], 3: [2], 4: [8], 6: [4]}
-            for izvajalec in cikel["izvajalci"]:
-                if (
-                    izvajalec["tip_izvajanja"]["id"]
-                    in mapping_urnik_studis[lecture_type_id]
-                ):
-                    codes.add(izvajalec["delavec_sifra"])
-            logger.debug("Got codes for {}: {}".format(lecture_type_id, codes))
-            return codes
-
-        def subject_lecture_types(cikel):
-            # id from studis to our system
-            # Studis:
-            # [{u'id': 1, 'title': {u'en': None, 'sl': 'Predavanja'}},
-            # {u'id': 2, 'title': {u'en': None, 'sl': 'Avditorne vaje'}},
-            # {u'id': 3, 'title': {u'en': None, 'sl': 'Laboratorijske vaje'}},
-            # {u'id': 4, 'title': {u'en': None, 'sl': 'Seminar'}},
-            # {u'id': 5, 'title': {u'en': None, 'sl': 'Poobla\u0161\u010denec'}},
-            # {u'id': 6, 'title': {u'en': None, 'sl': 'Koordinator'}},
-            # {u'id': 7, 'title': {u'en': None, 'sl': 'Nosilec'}},
-            # {u'id': 8, 'title': {u'en': None, 'sl': 'Laborant'}}]
-            mapping_studis_urnik = {
-                1: 1,
-                2: 3,
-                3: 2,
-                4: 6,
-                5: None,
-                6: None,
-                7: 1,
-                8: 2,
-            }
-            lecture_types_ids = set(
-                mapping_studis_urnik[t["tip_izvajanja"]["id"]]
-                for t in cikel["izvajalci"]
-            )
-            lecture_types_ids.discard(None)
-            return lecture_types_ids
-
-        def get_duration(lecture_type_id, izvajanje):
-            """
-            Get subject duration. The duration of subject depends on subject and lecture type.
-            It is read from Studis database.
-            """
-            mapping_urnik_studis = {
-                1: "st_ur_predavanj",
-                2: "st_ur_lab_vaj",
-                3: "st_ur_avd_vaj",
-                6: "st_ur_seminarja",
-                8: "st_ur_lab_vaj",
-            }
-            if izvajanje[mapping_urnik_studis[lecture_type_id]] is None:
-                return None
-
-            add_duration = 0
-            # Weird fix: sometimes hours are attributed to seminar
-            if izvajanje["st_ur_seminarja"] is not None and lecture_type_id not in [
-                1,
-                6,
-            ]:
-                add_duration = izvajanje["st_ur_seminarja"]
-            total_duration = (
-                add_duration + izvajanje[mapping_urnik_studis[lecture_type_id]]
-            )
-            return total_duration / 15
-
-        semester_id = semester["id"]
-        studij = Studij(year)
-        sifranti = Sifranti()
-        najave = Najave(year)
-        # Only process this semester izvajanja
-        izvajanja = [i for i in studij.get_izvajanja() if i["semester"] == semester_id]
-
-        izvajanja_subject_ids = defaultdict(list)
-        for izvajanje in izvajanja:
-            izvajanja_subject_ids[izvajanje["idpredmet"]].append(izvajanje)
-
-        # print(izvajanja_subject_ids)
-
-        for cikel in najave.get_predmeti_cikli():
-            subject_code = cikel["predmet_sifra"]
-            # Skip subjects we should no update
-            if update_subject is not None and update_subject != subject_code:
+        # An offering may occur more than once (e.g. different study programmes).
+        # Aggregate its teachers, and resolve duration from matching rows only.
+        pending = {}
+        matched_subjects = set()
+        for announcement in announcements:
+            code = str(announcement['predmet_sifra'])
+            if update_subject is not None and code != str(update_subject):
                 continue
-
-            found = False
-            izvajanja = izvajanja_subject_ids[cikel["predmet_id"]]
-            for izvajanje in izvajanja:
-                izvajanje_id = izvajanje["id"].split("-")[1].strip()
-                cikel_izvajanje_id = str(cikel["izvajanje_id"])
-                print(type(izvajanje_id), type(cikel_izvajanje_id))
-                print(izvajanje_id, cikel_izvajanje_id)
-                if cikel_izvajanje_id == izvajanje_id:
-                    found = True
-            if not found:
-                logger.info(
-                    "No matching izvajanje for cikel {0}, skipping".format(
-                        cikel
-                    ).encode("utf-8")
-                )
+            key = (str(announcement['predmet_id']), offering_id(announcement['izvajanje_id']))
+            matched = by_offering.get(key, [])
+            if not matched:
+                if update_subject is not None:
+                    self.stdout.write(f'SKIPPED {code} offering {key[1]}: no matching offering in semester {semester["id"]}.')
                 continue
-
-            izvajanje = izvajanja[0]
-            if izvajanje["izvaja_partnerska_institucija"]:
-                logger.info("This izvajanje is managed by other faculty, skip")
+            matched_subjects.add(code)
+            local = [row for row in matched if not row.get('izvaja_partnerska_institucija')]
+            if not local:
+                self.stdout.write(f'SKIPPED {code} offering {key[1]}: managed by a partner institution.')
                 continue
-            logger.info(
-                "Looking for subject code {0}".format(subject_code).encode("utf-8")
-            )
-            try:
-                subject = Subject.objects.get(code=subject_code)
-            except Exception:
-                logger.Exception(f"Error retrieving subject with code {subject_code}")
-                continue
-            logger.debug("Processing subject {}".format(subject))
-            lecture_types = subject_lecture_types(cikel)
-            logger.debug("Got lecture types: {}".format(lecture_types))
-
-            for lecture_type_id in lecture_types:
-                logger.debug("Processing lt {}".format(lecture_type_id))
-                lecture_type = LectureType.objects.get(pk=lecture_type_id)
-                logger.debug("lt {}".format(lecture_type))
-                activities = subject.activities.filter(
-                    lecture_type=lecture_type, activityset=timetable.activityset
-                ).exclude(manual_definition__isnull=False)
-                logger.debug("Got activities {}".format(activities))
-                teacher_codes = get_teacher_codes(cikel, lecture_type_id)
-                logger.debug("Got teacher codes {}".format(teacher_codes))
-                duration = get_duration(lecture_type_id, izvajanje)
-                logger.debug("Got duration {}".format(duration))
-
-                teachers = []
-                for code in teacher_codes:
+            teachers_by_kind = defaultdict(set)
+            for teacher in announcement['izvajalci']:
+                kind = STUDIS_ACTIVITY_TYPES.get(int(teacher['tip_izvajanja']['id']))
+                if kind:
+                    teachers_by_kind[kind].add(str(teacher['delavec_sifra']))
+            announced_types = set(teachers_by_kind)
+            # An activity's published hours also establish its type. Staffing
+            # may not have been entered yet; that must not suppress the activity.
+            hour_types = set()
+            for kind, field in HOUR_FIELDS.items():
+                for row in local:
                     try:
-                        teacher = Teacher.objects.get(code=code)
-                        teachers.append(teacher)
-                    except ObjectDoesNotExist as e:
-                        logger.exception(
-                            "Teacher with code {0} on subject {1} does not exist".format(
-                                code, subject.code
-                            )
-                        )
+                        value = Decimal(str(row.get(field) or 0))
+                        has_hours = not value.is_finite() or value != 0
+                    except InvalidOperation:
+                        has_hours = True  # Report the malformed field when resolving duration.
+                    if has_hours:
+                        hour_types.add(kind)
+            separate_seminar = 'SEM' in announced_types
+            if not separate_seminar and 'LV' in announced_types | hour_types:
+                hour_types.discard('SEM')
+            for kind in hour_types:
+                teachers_by_kind.setdefault(kind, set())
+            if details:
+                self.stdout.write(f'SOURCE {code} offering {key[1]}: announced types {", ".join(sorted(announced_types)) or "none"}; '
+                                  + self._hours_description(local))
+            if not teachers_by_kind:
+                self.stdout.write(f'SKIPPED {code} offering {key[1]}: no supported teaching types are announced.')
+            for kind, codes in teachers_by_kind.items():
+                item = pending.setdefault((code, kind), {'teachers': set(), 'sources': []})
+                item['teachers'].update(codes)
+                item['sources'].extend((row, separate_seminar) for row in local)
 
-                if activities.count() == 0:
-                    logger.debug(
-                        "Activity of type {0} for {1} not found. Creating one.".format(
-                            lecture_type, subject
-                        )
-                    )
-                    if duration is None:
-                        logger.debug(
-                            "Duration for type {0} is 0, skipping.".format(lecture_type)
-                        )
-                        continue
-                    activity = Activity(
-                        subject=subject,
-                        lecture_type=lecture_type,
-                        activityset=timetable.activityset,
-                        duration=duration,
-                        name=activity_name(subject, lecture_type),
-                        short_name=activity_short_name(subject, lecture_type),
-                        type=lecture_type.short_name,
-                    )
-                    activity.save()
-                    activity.locations.add(location)
-                    logger.debug("Created activity {0}.".format(activity))
-                    activities = [activity]
-                for activity in activities:
-                    activity.name = activity_name(subject, lecture_type)
-                    activity.short_name = activity_short_name(subject, lecture_type)
-                    print("Name, shortname")
-                    print(activity.name, activity.short_name)
-                    activity.save()
-                    activity.teachers.clear()
-                    activity.teachers.add(*teachers)
-        logger.info("Exiting syncActivitiesWithFRINajave")
+        created = updated = skipped = 0
+        for (code, kind), item in sorted(pending.items()):
+            subject = Subject.objects.filter(code=code).first()
+            if subject is None:
+                self.stdout.write(f'SKIPPED {code} {kind}: subject does not exist locally.')
+                skipped += 1
+                continue
+            try:
+                lecture_type = LectureType.objects.get(short_name=kind)
+            except LectureType.DoesNotExist:
+                self.stdout.write(f'SKIPPED {code} {kind}: local lecture type is missing.')
+                skipped += 1
+                continue
+            activities = list(subject.activities.filter(lecture_type=lecture_type, activityset=timetable.activityset)
+                              .exclude(manual_definition__isnull=False))
+            new = not activities
+            if new:
+                try:
+                    durations = {activity_duration(kind, row, separate_seminar=separate)
+                                 for row, separate in item['sources']}
+                    durations.discard(None)
+                    if len(durations) != 1:
+                        reason = ('missing/zero teaching hours' if not durations
+                                  else f'conflicting weekly durations {sorted(durations)}')
+                        raise ValueError(reason)
+                except ValueError as error:
+                    self.stdout.write(f'SKIPPED {code} {kind}: {error}. '
+                                      + self._hours_description([row for row, _ in item['sources']]))
+                    skipped += 1
+                    continue
+                activity = Activity.objects.create(
+                    subject=subject, lecture_type=lecture_type, activityset=timetable.activityset,
+                    duration=durations.pop(), name=f'{subject.name}({code})_{kind}',
+                    short_name=f'{subject.short_name}_{kind}', type=kind,
+                )
+                activity.locations.add(location)
+                activities = [activity]
+                created += 1
+
+            known = dict(Teacher.objects.filter(code__in=item['teachers']).values_list('code', 'pk'))
+            teacher_ids = set(known.values())
+            missing = item['teachers'] - known.keys()
+            if missing:
+                placeholders = Teacher.objects.filter(user__first_name__iexact='PROSTO',
+                    user__last_name__iexact='PROSTO').order_by('pk')
+                placeholder = placeholders.filter(code='000001').first() or placeholders.first()
+                if placeholder is not None:
+                    teacher_ids.add(placeholder.pk)
+                    self.stdout.write(f'{code} {kind}: PROSTO ({placeholder.code}) represents missing teacher codes {", ".join(sorted(missing))}.')
+                else:
+                    self.stdout.write(f'{code} {kind}: missing local teacher codes {", ".join(sorted(missing))}; no PROSTO teacher is available.')
+            for activity in activities:
+                activity.name = f'{subject.name}({code})_{kind}'
+                activity.short_name = f'{subject.short_name}_{kind}'
+                activity.save(update_fields=['name', 'short_name'])
+                activity.teachers.set(sorted(teacher_ids))
+                if not new:
+                    updated += 1
+                self.stdout.write('{} {} {}: activity #{}; {} h/week; {} teacher(s).'.format(
+                    'CREATED' if new else 'UPDATED', code, kind, activity.pk, activity.duration, len(teacher_ids)))
+
+        if update_subject is not None and str(update_subject) not in matched_subjects:
+            self.stdout.write(f'No matching activity announcement for {update_subject} in {year}, semester {semester["id"]}.')
+        self.stdout.write(f'Activity import: {created} created; {updated} updated; {skipped} skipped activity type(s).')
