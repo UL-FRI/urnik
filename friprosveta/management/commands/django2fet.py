@@ -1,7 +1,7 @@
 import logging
 from xml.etree import ElementTree as ET
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 
 import friprosveta.management.commands.crossections as crossections
@@ -73,6 +73,8 @@ def room_fet(tt):
         else:
             workplaces = workplaces_n[0].n
         workplaces = int(1.2 * workplaces)
+        if classroom.is_virtual:
+            workplaces = max((max(0, _shrunken_students(tt, realization)) for realization in tt.realizations), default=0)
         logger.debug("Workplaces: {}".format(workplaces))
         rooms_list.append(
             l2El(
@@ -713,6 +715,42 @@ def generic_not_available_preferences(tt, objs, constraint_string, entity_string
     return l
 
 
+def activity_teacher_time_preferences(tt):
+    """Export the migrated preferences against exactly the taught realization."""
+    preferences = {}
+    for preference in timetable.models.TeacherActivityTimePreference.objects.filter(
+        preferenceset=tt.preferenceset, activity__activityset=tt.activityset,
+    ).order_by("pk"):
+        preferences.setdefault((preference.activity_id, preference.teacher_id), []).append(preference)
+    all_slots = {(day, hour) for day, _label in timetable.models.WEEKDAYS for hour, _label in timetable.models.WORKHOURS}
+    labels = dict(timetable.models.WEEKDAYS)
+    result = []
+
+    def constraint(realization, slots, weight):
+        times = [["Preferred_Time_Slot", None, [["Preferred_Day", labels[day]], ["Preferred_Hour", hour]]]
+                 for day, hour in sorted(slots)]
+        return ["ConstraintActivityPreferredTimeSlots", None, [
+            ["Weight_Percentage", str(weight)], ["Activity_Id", str(realization.pk)],
+        ] + add_number_of(times, "Number_of_Preferred_Time_Slots")]
+
+    for realization in tt.realizations.prefetch_related("teachers"):
+        own = [preference for teacher in realization.teachers.all()
+               for preference in preferences.get((realization.activity_id, teacher.pk), [])]
+        blocked = {(preference.day, hour) for preference in own if preference.level == "CANT" for hour in preference.hours()}
+        if blocked:
+            result.append(constraint(realization, all_slots - blocked, 100))
+        for preference in own:
+            if preference.level == "CANT" or preference.weight <= 0:
+                continue
+            slots = {(preference.day, hour) for hour in preference.hours()}
+            if preference.level == "HATE":
+                slots = all_slots - slots
+            # A teacher wish is always soft, even with the usual weight=1.
+            weight = min(99, max(1, 100 * preference.weight / (1 + preference.weight)))
+            result.append(constraint(realization, slots, weight))
+    return result
+
+
 def teacher_not_available_preferences(tt):
     logger.info("Entering teacherNotAvailablePreferences")
     logger.debug("TT: {}".format(tt))
@@ -987,6 +1025,7 @@ def time_constraints_fet(
         None,
         [["ConstraintBasicCompulsoryTime", None, [["Weight_Percentage", "100"]]]]
         + teacher_not_available_preferences(timetable)
+        + activity_teacher_time_preferences(timetable)
         + respected_to_teachers_not_available(timetable)
         + allocations_to_preferred_times(timetable, allocation_weights)
         + tag_time_preferences_to_preferred_times(timetable)
@@ -1131,6 +1170,11 @@ def timetable_to_teachers_not_available(timetable, teachers=None):
 
 
 def activity_requirements_to_preferred_rooms(timetable):
+    from friprosveta.services.cycle_delivery import choose_online_realizations
+
+    online_ids = choose_online_realizations(timetable)
+    if online_ids and not timetable.classrooms.filter(is_virtual=True).exists():
+        raise ValueError("Online cycles require a configured virtual classroom.")
     l = []
     # for a in Activity.objects.filter(timetable__exact = timetable):
     for ia in timetable.activities.distinct().all():
@@ -1141,7 +1185,9 @@ def activity_requirements_to_preferred_rooms(timetable):
             # for tmp in bmri.children(): bolonjaPodiplomci = bolonjaPodiplomci or tmp in ar.groups.all()
             lr = []
             n_students = _shrunken_students(timetable, ar)
-            for r in ar.preferred_rooms(timetable, n_students).distinct():
+            candidates = (timetable.classrooms.filter(is_virtual=True) if ar.pk in online_ids
+                          else ar.preferred_rooms(timetable, n_students).filter(is_virtual=False))
+            for r in candidates.distinct():
                 #    if r.short_name != "Eles" or bolonjaPodiplomci:  # Ugly hack
                 lr.append(["Preferred_Room", r.short_name])
 
@@ -1428,15 +1474,13 @@ Example:
                 print("    ", t.slug)
             exit(1)
         # Skip pairs: which activity pairs to skip when checking for overlaps
-        fet = generate_fet(
-            timetable,
-            groupset,
-            razor=razor,
-            razor_dict=razor_dict,
-            allocation_weights=allocation_weights,
-            # skip_pairs=[("P", "P")],
-            # disabled_types=['LV', 'AV'],
-        )
+        try:
+            fet = generate_fet(
+                timetable, groupset, razor=razor, razor_dict=razor_dict,
+                allocation_weights=allocation_weights,
+            )
+        except ValueError as error:
+            raise CommandError(str(error)) from error
         indent(fet)
         # this is a workaround for Django's stdout.write being buggy.
         self.stdout.write(

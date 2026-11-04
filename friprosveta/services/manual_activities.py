@@ -34,13 +34,15 @@ def remove_manual_activity(timetable, entry):
 
 
 @transaction.atomic
-def apply_manual_activities(timetable):
-    """Create or update enabled manual activities and their optional placements."""
+def apply_manual_activities(timetable, *, entry_ids=None):
+    """Apply selected manual entries, or all entries after a generated rebuild."""
     entries = (
         ManualActivity.objects.filter(timetable=timetable)
         .select_related("activity", "subject", "lecture_type", "fixed_room", "solver_constraint")
         .prefetch_related("teachers", "groups", "locations", "requirements", "required_rooms")
     )
+    if entry_ids is not None:
+        entries = entries.filter(pk__in=entry_ids)
     for entry in entries:
         activity = _managed_activity(timetable, entry)
         if not entry.enabled:
@@ -52,10 +54,18 @@ def apply_manual_activities(timetable):
                 entry.activity = None
                 entry.save(update_fields=("activity",))
             continue
-        short_name = "{}_{}".format(
+        base_short_name = "{}_{}".format(
             entry.subject.short_name or entry.subject.code,
             entry.lecture_type.short_name,
         )[:32]
+        suffix = "_{}".format(entry.pk)
+        duplicate = ManualActivity.objects.filter(
+            timetable=timetable, subject=entry.subject, lecture_type=entry.lecture_type,
+            pk__lt=entry.pk,
+        ).exists()
+        short_name = (base_short_name[:32 - len(suffix)] + suffix
+                      if duplicate or (activity is not None and activity.short_name.endswith(suffix))
+                      else base_short_name)
         if activity is None:
             activity = Activity.objects.create(
                 activityset=timetable.activityset,
@@ -110,8 +120,8 @@ def apply_manual_activities(timetable):
             if constraint is None:
                 constraint = SolverConstraint.objects.create(
                     timetable=timetable,
-                    name="Manual placement {} {}".format(
-                        entry.subject.code, entry.lecture_type.short_name
+                    name="Manual placement {} {} #{}".format(
+                        entry.subject.code, entry.lecture_type.short_name, entry.pk,
                     ),
                     constraint_type="FIXEDPLACEMENT",
                     day=entry.fixed_day,
@@ -120,8 +130,8 @@ def apply_manual_activities(timetable):
                 entry.solver_constraint = constraint
                 entry.save(update_fields=("solver_constraint",))
             else:
-                constraint.name = "Manual placement {} {}".format(
-                    entry.subject.code, entry.lecture_type.short_name
+                constraint.name = "Manual placement {} {} #{}".format(
+                    entry.subject.code, entry.lecture_type.short_name, entry.pk,
                 )
                 constraint.constraint_type = "FIXEDPLACEMENT"
                 constraint.day = entry.fixed_day

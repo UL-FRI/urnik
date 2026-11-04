@@ -33,8 +33,12 @@ def validate_trade_room(allocation, classroom, start=None):
     if classroom is None:
         return
     realization = allocation.activityRealization
+    if classroom.is_virtual and realization.activity.type not in ("LV", "AV", "LAB"):
+        raise ValueError(_("Only exercise activities can be taught online."))
+    from friprosveta.services.course_delivery import check_delivery_room
+    check_delivery_room(realization.activity, allocation.timetable, realization.pk, classroom.is_virtual)
     size = realization.size
-    if (classroom.capacity < max(size - 15, 0) or
+    if not classroom.is_virtual and (classroom.capacity < max(size - 15, 0) or
             classroom.minimum_realization_size > size):
         raise ValueError(_("The destination classroom is not suitable for this class size."))
     if (classroom.supported_activity_types.exists() and
@@ -48,7 +52,7 @@ def validate_trade_room(allocation, classroom, start=None):
     timetable = allocation.timetable
     if timetable.classroomset_id and not timetable.classroomset.classrooms.filter(pk=classroom.pk).exists():
         raise ValueError(_("The destination classroom does not belong to this timetable."))
-    if not realization.preferred_rooms(timetable if timetable.classroomset_id else None).filter(
+    if not classroom.is_virtual and not realization.preferred_rooms(timetable if timetable.classroomset_id else None).filter(
             pk=classroom.pk).exists():
         raise ValueError(_("The destination classroom does not meet the activity requirements."))
 
@@ -137,6 +141,14 @@ def validate_trade_destinations(moves):
     # All trade callers acquire the connected timetable scope before row locks.
     lock_trade_scope(timetable_id)
     timetable = Timetable.objects.get(pk=timetable_id)
+    from friprosveta.services.activity_time_preferences import ActivityTimePreferenceIndex
+    activity_preferences = ActivityTimePreferenceIndex(timetable)
+    for allocation, day, hours, _room in destinations:
+        if hours & activity_preferences.blocked_hours(
+            allocation.activityRealization.activity_id,
+            allocation.teachers.values_list('pk', flat=True), day,
+        ):
+            raise ValueError(_("A teacher is unavailable for this activity at the requested time."))
     related_ids = set(timetable.respects.values_list('pk', flat=True))
     related_ids.update(timetable.respected_by.values_list('pk', flat=True))
     existing = Allocation.objects.filter(

@@ -133,7 +133,11 @@ class Command(BaseCommand):
             scheduling_mode=options["mode"],
             repair_realization_ids=tuple(options["repair_realization"]),
         )
-        result = ORToolsTimetableSolver(timetable, solver_options).solve_and_save()
+        from friprosveta.services.group_assignment_safety import TimetableOperationBusy
+        try:
+            result = ORToolsTimetableSolver(timetable, solver_options).solve_and_save()
+        except TimetableOperationBusy as error:
+            raise CommandError(str(error)) from error
         if not result.success:
             raise CommandError("\n".join(result.messages) or "Solver generation failed.")
         for message in result.messages:

@@ -1,8 +1,10 @@
 from collections import OrderedDict
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
 from django import forms
 from django.contrib.admin.widgets import FilteredSelectMultiple
+from django.db import transaction
 from django.forms import widgets
 from django.forms.boundfield import BoundField
 from django.forms.utils import ErrorList
@@ -1037,8 +1039,47 @@ class RealizationMultipleModelGroupChoiceField(forms.ModelMultipleChoiceField):
         return "{0} ({1})".format(obj.short_name, obj.size)
 
 
+@contextmanager
+def locked_realization_formsets(formsets):
+    """Revalidate existing cycles and deletions under locks held through saving."""
+    formsets = list(formsets)
+    if any(not formset.is_valid() for formset in formsets):
+        raise ValueError(_("Cannot save invalid realization forms."))
+    expected = {(form.instance.pk, formset.instance.pk)
+                for formset in formsets for form in formset.initial_forms if form.instance.pk}
+    deleting = {form.instance.pk for formset in formsets for form in formset.deleted_forms
+                if form.instance.pk}
+    with transaction.atomic():
+        # Lock parents of Allocation's FK, not just existing allocation rows:
+        # an empty allocation queryset cannot prevent a concurrent insertion.
+        current = set(ActivityRealization.objects.filter(pk__in={pk for pk, _activity in expected})
+                      .order_by("pk").select_for_update().values_list("pk", "activity_id"))
+        if current != expected:
+            raise forms.ValidationError(_("Cycles changed while saving; reload the editor and try again."))
+        if Allocation.objects.filter(activityRealization_id__in=deleting).exists():
+            raise forms.ValidationError(_("Remove its allocations before deleting this cycle."))
+        yield
+
+
 def realization_formset(activity, timetable=None):
     a = activity
+    from django.db.models import Q
+    from frinajave.models import TeacherSubjectCycles
+
+    # Include direct post-generation assignments in the shared option catalog.
+    # The browser also uses the extra form's catalog to rebuild group selectors.
+    teacher_choices = Teacher.objects.filter(Q(activities=a) | Q(activity_realizations__activity=a)).distinct()
+    group_choices = Group.objects.filter(Q(activities=a) | Q(realizations__activity=a)).distinct().order_by("short_name")
+    if timetable is not None and getattr(a, "subject_id", None) and getattr(a, "lecture_type_id", None):
+        announced_codes = TeacherSubjectCycles.objects.filter(
+            timetable_set__timetables=timetable,
+            subject_code=a.subject.code,
+            lecture_type=a.lecture_type_id,
+            cycles__gt=0,
+        ).values_list("teacher_code", flat=True)
+        teacher_choices = Teacher.objects.filter(
+            Q(pk__in=teacher_choices.values("pk")) | Q(code__in=announced_codes)
+        ).distinct()
 
     class ARForm(forms.ModelForm):
         class Media:
@@ -1053,14 +1094,14 @@ def realization_formset(activity, timetable=None):
             widget=widgets.SelectMultiple(
                 attrs={"class": "realization_group_select"},
             ),
-            queryset=a.groups.order_by("short_name"),
+            queryset=group_choices,
             required=False,
         )
         teachers = forms.ModelMultipleChoiceField(
             widget=widgets.SelectMultiple(
                 attrs={"class": "realization_teacher_select"},
             ),
-            queryset=a.teachers,
+            queryset=teacher_choices,
             required=False,
         )
         activity = forms.ModelChoiceField(
@@ -1078,23 +1119,40 @@ def realization_formset(activity, timetable=None):
                 )
             super(ARForm, self).__init__(*args, **kwargs)
 
+        def clean_intended_size(self):
+            if self.add_prefix("intended_size") not in self.data:
+                return self.instance.intended_size or 0
+            return self.cleaned_data.get("intended_size") or 0
+
+        def save(self, commit=True):
+            realization = super().save(commit=commit)
+            if commit:
+                realization.activity.teachers.add(*realization.teachers.all())
+            return realization
+
     class CheckDeleteUsedInlineFormSet(forms.models.BaseInlineFormSet):
-        def _should_delete_form(self, form):
-            """Check if the form should be deleted."""
+        def add_fields(self, form, index):
+            super().add_fields(form, index)
+            if form.instance.pk and form.instance.allocations.exists():
+                # Disable only the widget: stale/tampered DELETE requests must
+                # still reach clean() and invalidate the whole formset.
+                form.fields["DELETE"].widget.attrs.update(
+                    disabled=True,
+                    title=_("Remove its allocations before deleting this cycle."),
+                )
 
-            def has_instance_allocations(form) -> bool:
-                """Return True when form instace has allocations."""
-                if form.instance is None or form.instance.id is None:
-                    return False
-                return form.instance.allocations.exists()
+        def clean(self):
+            super().clean()
+            deleting = [form.instance.pk for form in self.initial_forms
+                        if form.cleaned_data.get("DELETE")]
+            if Allocation.objects.filter(activityRealization_id__in=deleting).exists():
+                raise forms.ValidationError(_("Remove its allocations before deleting this cycle."))
 
-            should_delete = super(
-                CheckDeleteUsedInlineFormSet, self
-            )._should_delete_form(form)
-            # The realization with allocations must not be deleted.
-            if should_delete and has_instance_allocations(form):
-                should_delete = not form.instance.allocations.exists()
-            return should_delete
+        def save(self, commit=True):
+            if not commit:
+                return super().save(commit=False)
+            with locked_realization_formsets([self]):
+                return super().save(commit=True)
 
     return forms.models.inlineformset_factory(
         Activity,

@@ -1,9 +1,8 @@
-from decimal import Decimal
-
 from django import forms
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.db.models import Q
 from django.forms.utils import ErrorList
+from django.utils.translation import gettext_lazy as _
 
 import frinajave
 import friprosveta.models
@@ -110,14 +109,6 @@ class ActivityLongRequirementsForm(forms.ModelForm):
 
 
 class ActivityMinimalForm(forms.ModelForm):
-    site_cycles = forms.DecimalField(
-        label="Cikli na FRI",
-        min_value=0,
-        decimal_places=3,
-        required=False,
-        help_text="Koliko ciklov želite izvajati na FRI.",
-    )
-
     def __init__(self, *args, **kwargs):
         self.teacher = kwargs.pop("teacher", None)
         self.timetable = kwargs.pop("timetable", None)
@@ -131,6 +122,25 @@ class ActivityMinimalForm(forms.ModelForm):
         self.fields['requirements'].queryset = self.fields['requirements'].queryset.filter(
             archived=False
         )
+        if self.is_bound:
+            # Radio groups submit their value directly as well as through the
+            # checkbox mirrors. Normalize it on the server for no-JS clients.
+            requirements_name = self.add_prefix("requirements")
+            submitted = self.data.getlist(requirements_name) if hasattr(self.data, "getlist") else self.data.get(requirements_name, [])
+            selected = list(submitted) if isinstance(submitted, (list, tuple)) else [submitted] if submitted else []
+            data = self.data.copy()
+            for group in timetable.models.ResourceGroup.objects.filter(exactly_one=True):
+                radio_name = "{}_group_{}_{}".format(requirements_name, group.pk, self.instance.pk)
+                if radio_name in data:
+                    group_ids = {str(pk) for pk in group.resources.values_list("pk", flat=True)}
+                    selected = [value for value in selected if str(value) not in group_ids]
+                    if data[radio_name]:
+                        selected.append(data[radio_name])
+            if hasattr(data, "setlist"):
+                data.setlist(requirements_name, selected)
+            else:
+                data[requirements_name] = selected
+            self.data = data
         if "lecture_split" in self.fields:
             if self.instance.type == "P" and self.instance.duration == 3:
                 self.fields["lecture_split"].required = False
@@ -139,38 +149,36 @@ class ActivityMinimalForm(forms.ModelForm):
                 )
             else:
                 self.fields["lecture_split"].widget = forms.HiddenInput()
-        self.teacher_cycle_entries = self._teacher_cycle_entries()
-        all_cycles = sum(entry.cycles for entry in self.teacher_cycle_entries)
-        self.instance.all_cycles = all_cycles
-        if all_cycles is not None:
-            cycles_on_site = sum(
-                entry.cycles if entry.cycles_on_site is None else entry.cycles_on_site
-                for entry in self.teacher_cycle_entries
-            )
-            self.fields["site_cycles"].initial = cycles_on_site
-            min_site_cycles = all_cycles * self.min_physical_cycle_percentage / 100
-            self.fields["site_cycles"].help_text = (
-                "Koliko ciklov želite izvajati na FRI. Najmanj: {} od {}."
-            ).format(min_site_cycles, all_cycles)
 
-    def _teacher_cycle_entries(self):
-        if (
-            self.teacher is None
-            or self.timetable is None
-            or not self.instance
-            or not self.instance.pk
-            or not hasattr(self.instance, "subject")
-        ):
-            return []
-        return list(
-            frinajave.models.TeacherSubjectCycles.objects.filter(
-                teacher_code=self.teacher.code,
-                subject_code=self.instance.subject.code,
-                timetable_set__timetables=self.timetable,
-                lecture_type=self.instance.lecture_type_id,
-                cycles__gt=0,
-            ).order_by("id")
-        )
+    def resource_validation_data(self):
+        """The same explicit and room-capability rules used by browser and server."""
+        if hasattr(self, "_resource_validation_data"):
+            return self._resource_validation_data
+        resource_ids = set(self.fields["requirements"].queryset.values_list("pk", flat=True))
+        conflicts = list(timetable.models.ResourceIncompatibility.objects.filter(
+            resource_a_id__in=resource_ids, resource_b_id__in=resource_ids,
+        ).values_list("resource_a_id", "resource_b_id"))
+        profiles = None
+        if self.timetable is not None and self.timetable.classroomset_id and self.instance.pk:
+            rooms = self.timetable.classrooms.filter(is_virtual=False)
+            if self.instance.required_rooms.exists():
+                rooms = rooms.filter(pk__in=self.instance.required_rooms.values("pk"))
+            else:
+                rooms = rooms.filter(location__in=self.instance.locations.all())
+            rooms = list(rooms.prefetch_related("resources"))
+            if rooms:
+                profiles = sorted({tuple(sorted(resource.pk for resource in room.resources.all())) for room in rooms})
+        self._resource_validation_data = {
+            "conflicts": conflicts, "room_profiles": profiles,
+            "messages": {
+                "required": _("Choose at least one option in '%(group)s'."),
+                "exactly_one": _("Choose exactly one option in '%(group)s'."),
+                "conflict": _("'%(first)s' cannot be combined with '%(second)s'."),
+                "no_room": _("No available classroom supports this resource combination: %(resources)s."),
+                "change_selection": _("Unselect the conflicting option first to choose this resource."),
+            },
+        }
+        return self._resource_validation_data
     
     def clean_requirements(self):
         """Validate that at least one resource is selected from each required group."""
@@ -217,43 +225,25 @@ class ActivityMinimalForm(forms.ModelForm):
                     incompatibility.resource_b,
                 )
             )
+
+        profiles = self.resource_validation_data()["room_profiles"]
+        if not errors and selected_ids and profiles is not None and not any(
+            set(selected_ids).issubset(profile) for profile in profiles
+        ):
+            errors.append(_("No available classroom supports this resource combination: %(resources)s.") % {
+                "resources": ", ".join(resource.name for resource in selected_resources),
+            })
         
         if errors:
             raise forms.ValidationError(errors)
         
         return selected_resources
 
-    def clean_site_cycles(self):
-        site_cycles = self.cleaned_data.get("site_cycles")
-        all_cycles = getattr(self.instance, "all_cycles", None)
-        if site_cycles is None:
-            site_cycles = all_cycles or 0
-        if all_cycles is None:
-            return site_cycles
-        min_site_cycles = all_cycles * self.min_physical_cycle_percentage / 100
-        if site_cycles < min_site_cycles:
-            raise forms.ValidationError(
-                "Na FRI morate izbrati vsaj {} od {} ciklov.".format(
-                    min_site_cycles,
-                    all_cycles,
-                )
-            )
-        if site_cycles > all_cycles:
-            raise forms.ValidationError(
-                "Število ciklov na FRI ne sme presegati vseh ciklov."
-            )
-        return site_cycles
-
     def save(self, commit=True):
         instance = super().save(commit=False)
         if commit:
             instance.save()
             self.save_m2m()
-            remaining = Decimal(self.cleaned_data.get("site_cycles") or 0)
-            for entry in self.teacher_cycle_entries:
-                entry.cycles_on_site = min(entry.cycles, remaining)
-                remaining -= entry.cycles_on_site
-                entry.save(update_fields=("cycles_on_site",))
         return instance
 
     class Meta(ActivityLongRequirementsForm.Meta):

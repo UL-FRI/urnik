@@ -6,6 +6,7 @@ import datetime
 from django.contrib.sites.models import Site
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.validators import MaxValueValidator
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.signals import pre_delete
@@ -227,6 +228,21 @@ class Allocation(models.Model):
     classroom = models.ForeignKey("Classroom", null=True, on_delete=models.CASCADE)
     day = models.CharField(max_length=3, choices=WEEKDAYS)
     start = models.CharField(max_length=5, choices=WORKHOURS)
+
+    def clean(self):
+        if (self.classroom_id and self.activityRealization_id and self.classroom.is_virtual
+                and self.activityRealization.activity.type not in ("LV", "AV", "LAB")):
+            raise ValidationError({"classroom": _("Only exercise activities can be taught online.")})
+        if self.classroom_id and self.activityRealization_id and self.activityRealization.activity.type in ("LV", "AV", "LAB"):
+            from friprosveta.services.course_delivery import check_delivery_room
+            try:
+                check_delivery_room(self.activityRealization.activity, self.timetable, self.activityRealization_id, self.classroom.is_virtual)
+            except ValueError as error:
+                raise ValidationError({"classroom": str(error)}) from error
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
 
     @property
     def end(self):

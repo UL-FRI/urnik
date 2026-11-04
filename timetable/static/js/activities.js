@@ -9,21 +9,25 @@ function next_id(s){
 }
 
 function showCorrectGroups(p){
+    var pe = p.get(0)
+    var assigned = {}
     p.find("select.realization_group_select").each(function (idx, elt){
         var e = $(elt)
-        var pe = p.get(0)
-        if (e.parent().get(0) != pe.extraForm){
+        if (e.parent().get(0) == pe.extraForm || e.parent().children(".realization_delete").prop("checked")) return;
+        e.find("option:selected").each(function (j, option){ assigned[option.value] = true; })
+    })
+    p.find("select.realization_group_select").each(function (idx, elt){
+        var e = $(elt)
+        if (e.parent().get(0) != pe.extraForm && !e.parent().children(".realization_delete").prop("checked")){
+            var selected = {}
+            e.find("option:selected").each(function (j, option){ selected[option.value] = true; })
             $(e).find('option').remove();
             $(pe.extraForm).find('select.realization_group_select>option').each(function(j, o){
                 var v = $(o).val()
-                if (v in pe.setOptions){
-                    if (pe.setOptions[v] == elt){
-                        n = $(o).clone(true)
-                        n.attr('selected', 'selected')
-                        e.append(n)
-                    }
-                } else {
-                    e.append($(o).clone(true))
+                // Keep existing assignments, including deliberate duplicates.
+                // Only hide already-assigned groups from unselected options.
+                if (selected[v] || !assigned[v]){
+                    e.append($(o).clone(true).prop('selected', Boolean(selected[v])))
                 }
             })
         }
@@ -76,12 +80,13 @@ function addRealization(event){
     setOptimalWidth(n.parent())
     n.show()
     n.removeAttr("style")
-    var inputs = Array("id", "groups", "teachers", "activity", "DELETE") 
+    var inputs = Array("id", "groups", "teachers", "activity", "intended_size", "DELETE")
     for (i in inputs){
         var t = '[name$="'+ inputs[i] + '"]'
         var arg_in = pr.children(t).first()
         var arg_out = n.children(t).first()
         var s = next_id(arg_in.attr("id"))
+        n.find('label[for="' + arg_out.attr("id") + '"]').attr("for", s)
         arg_out.attr("id", s)
         s = next_id(arg_in.attr("name"))
         arg_out.attr("name", s)
@@ -90,15 +95,8 @@ function addRealization(event){
 
 function removeRealization(event){
     var button = $(event.currentTarget)
+    if (button.prop("disabled")) return;
     var realization = button.parent()
-    var parent = realization.parent().get(0)
-    realization.find("select.realization_group_select option").each(function(i, elt){
-        e = $(elt)
-        e.attr("selected", "")
-        if (parent.setOptions.hasOwnProperty(e.val())){
-            delete parent.setOptions[e.val()]
-        }
-    })
     realization.find("select.realization_teacher_select option").each(function(i, elt){
         var activity_id = this.parentElement.name.split("--")[1];
         var teacher_id = this.value;
@@ -113,21 +111,7 @@ function removeRealization(event){
 }
 
 function groupSelect(event) {
-    var sel = $(event.currentTarget) 
-    var r = sel.parent()
-    var p = r.parent()
-    var pe = p.get(0)
-    selt = sel.get(0)
-    opts = selt.options
-    for (i = 0; i < opts.length; i++){
-        var oopt = $(opts[i])
-        if (oopt.attr('selected')){
-            pe.setOptions[oopt.val()] = selt;
-        } else {
-            delete pe.setOptions[oopt.val()]
-        }
-    }
-    showCorrectGroups(p)
+    showCorrectGroups($(event.currentTarget).parent().parent())
 }
 
 
@@ -135,6 +119,7 @@ function groupSelect(event) {
 function changeTeacherCycles(teacher_id, lecture_type, increase) {
 	var teacher_row = $("#type_" + lecture_type + "_teacher_" + teacher_id)
 	var realization_span = jQuery(teacher_row).find("span.nrealizations");
+	if (!realization_span.length) return; // Manually assigned teachers may have no Studis summary row.
 	var current_realization_num = parseInt(realization_span.get(0).innerHTML)
 	realization_span.get(0).innerHTML = current_realization_num + increase
 }
@@ -167,18 +152,7 @@ function activityInit(){
     $(".extra_realization").each(function(i, elt){
         var p = $(elt).parent()
         var ep = p.get(0)
-        ep.setOptions = new Object();
         ep.extraForm = elt;
-    })
-    $(".realization>select.realization_group_select").each(function(i, elt){
-        var e = $(elt)
-        var p = e.parent().parent().get(0)
-        e.find("option").each(function(j, o){
-            o = $(o)
-            if (o.attr('selected')){
-                p.setOptions[o.val()] = elt
-            }
-        })
     })
     $(".extra_realization").hide();
     $("div.realization:parent").each(function(i, elt){

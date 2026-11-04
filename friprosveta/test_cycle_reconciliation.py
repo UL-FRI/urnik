@@ -17,12 +17,15 @@ from friprosveta.models import (
     LectureType, Student, StudentEnrollment, Study, Subject,
     ActivityTypeSchedulingRestriction, ActivityRealizationSchedulingWindow, TeacherSchedulingWindow,
 )
-from friprosveta.services.cycle_reconciliation import CycleBlocked, CycleReconciler
+from friprosveta.services.cycle_reconciliation import (
+    CycleBlocked, CycleReconciler, accessible_subjects, can_manage,
+)
 from friprosveta.services.cycle_source import refresh_cycle_source
+from friprosveta.services.exercise_balancing import ExerciseGroupBalancer
 from friprosveta.cycle_views import course_cycles, cycle_dashboard
 from timetable.models import (
     ActivityRealization, ActivitySet, Allocation, Classroom, ClassroomSet, Group,
-    GroupSet, Location, PreferenceSet, Tag, Teacher, TeacherTimePreference, Timetable, TimetableSet,
+    GroupSet, GroupTimePreference, Location, PreferenceSet, Tag, Teacher, TeacherTimePreference, Timetable, TimetableSet,
 )
 
 
@@ -64,7 +67,6 @@ class CycleReconciliationFixtures:
             timetable=self.timetable, timetable_set=self.ttset, year=2026, semester=1,
         )
         self.subject = Subject.objects.create(code="CYCLE", name="Exercise subject", short_name="CS")
-        self.subject.managers.add(self.manager.pk)
         self.lt = LectureType.objects.create(short_name="LV", name="Laboratory", duration=2)
         self.activity = Activity.objects.create(
             activityset=self.activityset, subject=self.subject, lecture_type=self.lt,
@@ -85,21 +87,31 @@ class CycleReconciliationFixtures:
         self.group.students.add(self.student)
         self.activity.groups.add(self.group)
 
-    def source_client(self, entries, *, semester=1, include_other_semester=False):
+    def source_client(self, entries, *, managers=None, semester=1, include_other_semester=False):
         def entry(teacher, cycles, style):
             return {"delavec_sifra": teacher.code, "cikli_stevilo": str(cycles),
                     "tip_izvajanja": {"id": 3}, "cikli_dvojni": {"id": style} if style else None}
+        managers = [self.manager] if managers is None else managers
+        holders = [
+            {"delavec_sifra": teacher.code, "cikli_stevilo": "0",
+             "tip_izvajanja": {"id": 7}, "cikli_dvojni": None}
+            for teacher in managers
+        ]
         offerings = [{"id": "2026-101", "sifra_predmeta": "CYCLE", "semester": semester}]
         cycles = [{"izvajanje_id": 101, "predmet_sifra": "CYCLE",
-                   "izvajalci": [entry(*values) for values in entries]}]
+                   "izvajalci": [entry(*values) for values in entries] + holders}]
         if include_other_semester:
             offerings.append({"id": "2026-102", "sifra_predmeta": "CYCLE", "semester": 2})
-            cycles.append({"izvajanje_id": 102, "predmet_sifra": "CYCLE", "izvajalci": [entry(self.teacher, 99, 1)]})
+            cycles.append({"izvajanje_id": 102, "predmet_sifra": "CYCLE", "izvajalci": [
+                entry(self.teacher, 99, 1),
+                {"delavec_sifra": self.other.code, "cikli_stevilo": "0",
+                 "tip_izvajanja": {"id": 7}, "cikli_dvojni": None},
+            ]})
         return SimpleNamespace(get_izvajanja=lambda: offerings, get_predmeti_cikli=lambda: cycles)
 
-    def refresh(self, entries):
+    def refresh(self, entries, *, managers=None):
         return refresh_cycle_source(self.ttset, 2026, 1, subject_codes={"CYCLE"}, actor=self.user,
-                                    client=self.source_client(entries))[0]
+                                    client=self.source_client(entries, managers=managers))[0]
 
     def reconcile(self, user=None):
         return CycleReconciler(self.timetable, self.subject, user or self.user)
@@ -119,6 +131,57 @@ class CycleReconciliationFixtures:
 
 
 class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
+    def test_studis_holder_gets_manager_access_without_local_subject_assignment(self):
+        self.assertFalse(self.subject.managers.exists())
+        self.assertFalse(accessible_subjects(self.manager_user, self.timetable).exists())
+        snapshot = self.refresh([(self.teacher, 1, 1)])
+        self.assertEqual(snapshot.manager_codes, [self.manager.code])
+        self.assertFalse(TeacherSubjectCycles.objects.filter(teacher_code=self.manager.code).exists())
+        self.assertTrue(can_manage(self.manager_user, self.subject, self.timetable))
+        self.assertEqual(list(accessible_subjects(self.manager_user, self.timetable)), [self.subject])
+        client = Client()
+        client.force_login(self.manager_user)
+        response = client.get(reverse('course_cycles', kwargs={
+            'timetable_slug': self.timetable.slug, 'subject_code': self.subject.code,
+        }))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['form'].fields['operation'].choices), 4)
+
+    def test_latest_studis_holders_replace_old_and_locally_assigned_managers(self):
+        self.subject.managers.add(self.manager.pk)
+        first = self.refresh([(self.teacher, 1, 1)])
+        second = self.refresh([(self.teacher, 1, 1)], managers=[self.other])
+        self.assertNotEqual(first.revision, second.revision)
+        self.assertEqual(second.manager_codes, [self.other.code])
+        self.assertFalse(can_manage(self.manager_user, self.subject, self.timetable))
+        self.assertFalse(accessible_subjects(self.manager_user, self.timetable).exists())
+        self.assertTrue(can_manage(self.other_user, self.subject, self.timetable))
+        self.assertTrue(self.subject.managers.filter(pk=self.manager.pk).exists())
+        self.assertEqual(self.refresh([(self.teacher, 1, 1)], managers=[self.other]).pk, second.pk)
+
+    def test_holder_rights_only_apply_to_the_configured_studis_term(self):
+        snapshot = refresh_cycle_source(
+            self.ttset, 2026, 1, subject_codes={"CYCLE"},
+            client=self.source_client([(self.teacher, 1, 1)], include_other_semester=True),
+        )[0]
+        self.assertEqual(snapshot.manager_codes, [self.manager.code])
+        self.assertFalse(can_manage(self.other_user, self.subject, self.timetable))
+        self.assertTrue(can_manage(self.manager_user, self.subject, self.timetable))
+        self.config.semester = 2
+        self.config.save(update_fields=['semester'])
+        self.assertFalse(can_manage(self.manager_user, self.subject, self.timetable))
+        self.assertFalse(accessible_subjects(self.manager_user, self.timetable).exists())
+
+    def test_removed_studis_holder_cannot_apply_an_existing_preview(self):
+        self.refresh([(self.teacher, 1, 1)])
+        manager = self.reconcile(self.manager_user)
+        proposal = manager.preview('add', self.add_parameters())
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.refresh([(self.teacher, 1, 1)], managers=[])
+        with self.assertRaises(PermissionDenied):
+            manager.apply(proposal)
+        self.assertFalse(Allocation.objects.exists())
+
     def test_incremental_refresh_preserves_record_identity_comments_and_valid_onsite(self):
         snapshot = self.refresh([(self.teacher, 1, 1)])
         row = TeacherSubjectCycles.objects.get(teacher_code="A")
@@ -172,6 +235,419 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.plan, original_plan)
         self.assertFalse(Allocation.objects.exists())
+
+    def test_automatic_preview_creates_and_places_one_authorized_exercise_cycle(self):
+        self.refresh([(self.teacher, 1, 1)])
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'add')
+        self.assertTrue(proposal.plan['auto_selected'])
+        self.assertEqual([item['group'] for item in proposal.plan['groups']], [self.group.pk])
+        self.assertFalse(Allocation.objects.exists())
+        applied = self.reconcile().apply(proposal)
+        self.assertEqual(applied.status, 'APPLIED')
+        self.assertEqual(Allocation.objects.filter(timetable=self.timetable).count(), 1)
+        self.assertTrue(applied.realization.groups.filter(pk=self.group.pk).exists())
+
+    def test_course_page_can_request_automatic_preview_without_manual_slot_fields(self):
+        self.refresh([(self.teacher, 1, 1)])
+        client = Client()
+        client.force_login(self.user)
+        url = reverse('course_cycles', kwargs={
+            'timetable_slug': self.timetable.slug, 'subject_code': self.subject.code,
+        })
+        page = client.get(url)
+        self.assertContains(page, 'Automatically find and preview a cycle')
+        response = client.post(url, {
+            'action': 'auto_preview', 'operation': 'add',
+            'activity': self.activity.pk, 'teacher': self.teacher.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        proposal = CycleChangeProposal.objects.get()
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertTrue(proposal.plan['auto_selected'])
+        self.assertFalse(Allocation.objects.exists())
+
+    def test_course_page_uses_allocation_list_with_independent_filters(self):
+        self.refresh([(self.teacher, 1, 1)])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('course_cycles', kwargs={
+            'timetable_slug': self.timetable.slug, 'subject_code': self.subject.code,
+        }))
+        self.assertContains(response, 'id="cycle-day-filter"')
+        self.assertContains(response, 'id="cycle-room-filter"')
+        self.assertContains(response, 'id="cycle-slot-list"')
+        self.assertContains(response, 'js/cycle_placement.js')
+        self.assertEqual(response.context['form']['activity'].value(), self.activity.pk)
+        self.assertEqual(response.context['form']['teacher'].value(), self.teacher.pk)
+        for name in ('day', 'start', 'room'):
+            self.assertTrue(response.context['form'][name].is_hidden)
+        slots = self.reconcile().available_slots(self.activity, self.teacher)
+        self.assertTrue(slots)
+        self.assertEqual(next(slot['end'] for slot in slots if slot['start'] == '08:00'), '10:00')
+
+    def test_automatic_preview_uses_existing_unscheduled_cycle_first(self):
+        self.refresh([(self.teacher, 1, 1)])
+        old = ActivityRealization.objects.create(activity=self.activity)
+        old.teachers.add(self.teacher)
+        old.groups.add(self.group)
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'schedule')
+        self.assertEqual(proposal.plan['realization'], old.pk)
+        self.reconcile().apply(proposal)
+        self.assertEqual(ActivityRealization.objects.count(), 1)
+        self.assertTrue(Allocation.objects.filter(timetable=self.timetable, activityRealization=old).exists())
+
+    def waiting_cycle_with_direct_group(self):
+        self.refresh([(self.teacher, 1, 1)])
+        self.activity.groups.remove(self.group)
+        waiting = ActivityRealization.objects.create(activity=self.activity)
+        waiting.teachers.add(self.teacher)
+        waiting.groups.add(self.group)
+        return waiting
+
+    def test_direct_realization_group_can_be_scheduled_without_an_activity_link(self):
+        waiting = self.waiting_cycle_with_direct_group()
+        manual = self.reconcile().preview('schedule', {**self.add_parameters(), 'realization': waiting.pk})
+        self.assertEqual(manual.status, 'PREVIEW', manual.error)
+        automatic = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(automatic.status, 'PREVIEW', automatic.error)
+        self.assertEqual(automatic.operation, 'schedule')
+        self.assertEqual(automatic.plan['realization'], waiting.pk)
+        self.assertEqual([move['group'] for move in automatic.plan['groups']], [self.group.pk])
+        self.reconcile().apply(automatic)
+        self.assertEqual(ActivityRealization.objects.count(), 1)
+        self.assertEqual(list(waiting.groups.all()), [self.group])
+        self.assertTrue(waiting.allocations.filter(timetable=self.timetable).exists())
+        self.assertFalse(self.activity.groups.filter(pk=self.group.pk).exists())
+
+    def test_direct_realization_groups_still_require_enrollment_capacity_and_availability(self):
+        waiting = self.waiting_cycle_with_direct_group()
+        reconciler = self.reconcile()
+        slot = {'day': 'TUE', 'start': '08:00', 'room_id': self.room.pk}
+        for scenario in ('capacity', 'availability', 'enrollment'):
+            with self.subTest(scenario=scenario):
+                if scenario == 'capacity':
+                    self.group.size = self.room.capacity + 1
+                    self.group.save(update_fields=['size'])
+                elif scenario == 'availability':
+                    preference = GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.group,
+                                                                   day='TUE', start='08:00', duration=2, level='CANT')
+                else:
+                    StudentEnrollment.objects.filter(student=self.student, subject=self.subject).delete()
+                with patch.object(reconciler, 'available_slots', return_value=[slot]):
+                    with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+                        reconciler.preview_automatic(self.activity, self.teacher, realization=waiting)
+                self.assertFalse(Allocation.objects.exists())
+                self.assertEqual(list(waiting.groups.all()), [self.group])
+                if scenario == 'capacity':
+                    self.group.size = 1
+                    self.group.save(update_fields=['size'])
+                elif scenario == 'availability':
+                    preference.delete()
+
+    def test_direct_groups_from_another_groupset_do_not_cause_a_lookup_error(self):
+        waiting = self.waiting_cycle_with_direct_group()
+        foreign = GroupSet.objects.create(name='Other groups', slug='direct-foreign-groups', created=datetime.now())
+        self.group.groupset = foreign
+        self.group.save(update_fields=['groupset'])
+        with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+            self.reconcile().preview_automatic(self.activity, self.teacher, realization=waiting)
+        manual = self.reconcile().preview('schedule', {**self.add_parameters(), 'realization': waiting.pk})
+        self.assertEqual(manual.status, 'BLOCKED')
+        self.assertIn('An existing group cannot attend', manual.error)
+        self.assertFalse(Allocation.objects.exists())
+
+    def test_automatic_preview_can_schedule_existing_follower_only_cycle(self):
+        self.refresh([(self.teacher, 1, 1)])
+        old = ActivityRealization.objects.create(activity=self.activity)
+        old.teachers.add(self.teacher)
+        self.student.follows.add(old)
+        self.activity.groups.remove(self.group)
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'schedule')
+        self.assertFalse(proposal.plan['groups'])
+        self.reconcile().apply(proposal)
+        self.assertTrue(Allocation.objects.filter(timetable=self.timetable, activityRealization=old).exists())
+
+    def test_automatic_preview_does_not_count_students_already_attending_another_cycle(self):
+        self.refresh([(self.teacher, 2, 1)])
+        self.cycle(group=self.group)
+        duplicate = Group.objects.create(groupset=self.groupset, parent=self.parent,
+                                          name='Already covered', short_name='1_BUN-RI_LV_DUP', size=1)
+        duplicate.students.add(self.student)
+        empty = Group.objects.create(groupset=self.groupset, parent=self.parent,
+                                      name='Empty reserve', short_name='1_BUN-RI_LV_EMPTY', size=1)
+        self.activity.groups.add(duplicate, empty)
+        before = list(Allocation.objects.order_by('pk').values())
+
+        with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+
+        self.assertEqual(list(Allocation.objects.order_by('pk').values()), before)
+        self.assertEqual(ActivityRealization.objects.count(), 1)
+        self.assertFalse(CycleChangeProposal.objects.exists())
+
+    def test_automatic_preview_requires_attendance_in_the_selected_groups(self):
+        self.refresh([(self.teacher, 1, 1)])
+        empty = Group.objects.create(groupset=self.groupset, parent=self.parent,
+                                      name='Full reserve', short_name='1_BUN-RI_LV_EMPTY', size=18)
+        self.activity.groups.add(empty)
+        waiting = ActivityRealization.objects.create(activity=self.activity)
+        waiting.teachers.add(self.teacher)
+        waiting.groups.add(empty)
+        reconciler = self.reconcile()
+        slot = {'day': 'TUE', 'start': '08:00', 'room_id': self.room.pk}
+
+        with patch.object(reconciler, 'available_slots', return_value=[slot]):
+            with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+                reconciler.preview_automatic(self.activity, self.teacher, realization=waiting)
+
+        self.assertFalse(Allocation.objects.exists())
+        self.assertFalse(CycleChangeProposal.objects.exists())
+        self.assertEqual(list(waiting.groups.all()), [empty])
+
+    def test_automatic_preview_rechecks_attendance_after_slot_search(self):
+        self.refresh([(self.teacher, 1, 1)])
+        reconciler = self.reconcile()
+        search = reconciler.automatic_placement
+
+        def changed_search(*args, **kwargs):
+            selected = search(*args, **kwargs)
+            self.group.students.clear()
+            return selected
+
+        with patch.object(reconciler, 'automatic_placement', side_effect=changed_search):
+            proposal = reconciler.preview_automatic(self.activity, self.teacher)
+
+        self.assertEqual(proposal.status, 'BLOCKED')
+        self.assertIn('No safe placement', proposal.error)
+        self.assertFalse(ActivityRealization.objects.exists())
+        self.assertFalse(Allocation.objects.exists())
+
+    def test_automatic_preview_leaves_database_unchanged_when_no_slot_fits(self):
+        self.refresh([(self.teacher, 1, 1)])
+        self.roomset.classrooms.clear()
+        with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertFalse(ActivityRealization.objects.exists())
+        self.assertFalse(CycleChangeProposal.objects.exists())
+
+    def test_automatic_preview_requires_preferred_room_but_manual_choice_remains_available(self):
+        self.refresh([(self.teacher, 1, 1)])
+        other_location = Location.objects.create(name='Other building')
+        other_room = Classroom.objects.create(
+            name='Discretionary room', short_name='OTHER', capacity=18,
+            location=other_location,
+        )
+        self.roomset.classrooms.remove(self.room)
+        self.roomset.classrooms.add(other_room)
+        with self.assertRaisesMessage(CycleBlocked, 'No safe placement'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+        proposal = self.reconcile().preview('add', {**self.add_parameters(), 'room': other_room.pk})
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+
+    def test_automatic_preview_preserves_published_allocations_and_requires_quota(self):
+        self.refresh([(self.teacher, 2, 1)])
+        current, existing = self.cycle(group=self.group)
+        second_student = Student.objects.create(studentId='TST00002', name='Another', surname='Student')
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=second_student, subject=self.subject,
+            study=self.study, classyear=1, enrollment_type=4,
+        )
+        other_group = Group.objects.create(
+            groupset=self.groupset, parent=self.parent, name='Second lab', short_name='1_BUN-RI_LV_02', size=1,
+        )
+        other_group.students.add(second_student)
+        self.activity.groups.add(other_group)
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'add')
+        self.assertEqual([item['group'] for item in proposal.plan['groups']], [other_group.pk])
+        self.reconcile().apply(proposal)
+        existing.refresh_from_db()
+        self.assertEqual((existing.activityRealization_id, existing.day, existing.start, existing.classroom_id),
+                         (current.pk, 'MON', '08:00', self.room.pk))
+        self.assertEqual(Allocation.objects.filter(timetable=self.timetable).count(), 2)
+        with self.assertRaises(CycleBlocked):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+
+    def test_automatic_preview_does_not_duplicate_surplus_placeholder_cycles(self):
+        placeholder = Teacher.objects.create(
+            user=User.objects.create_user('placeholder', first_name='PROSTO', last_name='PROSTO'),
+            code='PLACEHOLDER',
+        )
+        self.refresh([(self.teacher, 1, 1), (placeholder, 0, 1)])
+        old, allocation = self.cycle(teacher=placeholder, group=self.group)
+        with self.assertRaisesMessage(CycleBlocked, 'surplus teaching assignments'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertTrue(Allocation.objects.filter(pk=allocation.pk, activityRealization=old).exists())
+        self.assertFalse(CycleChangeProposal.objects.exists())
+
+    def test_automatic_preview_tries_another_team_of_the_same_instruction_style(self):
+        self.refresh([(self.teacher, 2, 2), (self.other, 1, 2), (self.manager, 1, 2)])
+        for day in ('MON', 'TUE', 'WED', 'THU', 'FRI'):
+            TeacherTimePreference.objects.create(
+                preferenceset=self.prefset, teacher=self.other, day=day,
+                start='07:00', duration=15, level='CANT',
+            )
+        reconciler = self.reconcile(self.manager_user)
+        proposal = reconciler.preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.parameters['unit'], proposal.plan['unit'])
+        self.assertEqual(proposal.plan['unit']['style'], 2)
+        self.assertEqual(set(proposal.plan['unit']['shares']), {str(self.teacher.pk), str(self.manager.pk)})
+        applied = reconciler.apply(proposal)
+        self.assertEqual(set(applied.realization.teachers.all()), {self.teacher, self.manager})
+        self.assertEqual(applied.realization.cycle_metadata.instruction_type, 2)
+
+    def test_selected_new_unit_must_match_authorized_studis_shares_and_actor(self):
+        self.refresh([(self.teacher, 1, 1), (self.other, 1, 1)])
+        for unit in ({'style': 3, 'shares': {str(self.teacher.pk): '1'}},
+                     {'style': 1, 'shares': {str(self.teacher.pk): '2'}},
+                     {'style': 1, 'shares': {str(self.other.pk): '1'}}):
+            with self.subTest(unit=unit):
+                proposal = self.reconcile(self.manager_user).preview('add', {
+                    **self.add_parameters(), 'auto_selected': True, 'unit': unit,
+                })
+                self.assertEqual(proposal.status, 'BLOCKED')
+                self.assertIn('Studis does not authorize', proposal.error)
+
+        self.refresh([(self.teacher, '0.5', 1), (self.other, '0.5', 1)])
+        authorized = self.reconcile(self.manager_user).preview_automatic(self.activity, self.teacher)
+        self.assertEqual(authorized.status, 'PREVIEW', authorized.error)
+        proposal = self.reconcile().preview(authorized.operation, authorized.parameters)
+        self.assertEqual(proposal.status, 'BLOCKED')
+        self.assertIn('A course manager must reconcile', proposal.error)
+        self.assertFalse(Allocation.objects.exists())
+
+    def test_automatic_preview_does_not_guess_between_shared_type_activities(self):
+        self.refresh([(self.teacher, 1, 1)])
+        Activity.objects.create(
+            activityset=self.activityset, subject=self.subject,
+            lecture_type=self.lt, type='LV', duration=2, name='Second lab activity',
+        )
+        with self.assertRaisesMessage(CycleBlocked, 'Several exercise activities'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertFalse(ActivityRealization.objects.exists())
+
+    def test_cycle_add_does_not_attach_pad_lab_descendants(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        student = Student.objects.create(studentId='TST00002', name='PAD', surname='Student')
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=student, subject=self.subject,
+            study=pad, classyear=8, enrollment_type=5,
+        )
+        parent = Group.objects.create(
+            groupset=self.groupset, name='PAD', short_name='CYCLE_PAD', size=1,
+        )
+        group = Group.objects.create(
+            groupset=self.groupset, parent=parent, name='PAD lab',
+            short_name='CYCLE_PAD_LV_01', size=1,
+        )
+        group.students.add(student)
+        self.activity.groups.add(group)
+        self.refresh([(self.teacher, 1, 1)])
+        proposal = self.reconcile().preview('add', self.add_parameters())
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual([item['group'] for item in proposal.plan['groups']], [self.group.pk])
+
+    def test_existing_pad_cycle_must_be_reconciled_before_schedule_or_retirement(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        student = Student.objects.create(studentId='TST00002', name='PAD', surname='Student')
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=student, subject=self.subject,
+            study=pad, classyear=8, enrollment_type=5,
+        )
+        parent = Group.objects.create(
+            groupset=self.groupset, name='PAD', short_name='CYCLE_PAD', size=1,
+        )
+        group = Group.objects.create(
+            groupset=self.groupset, parent=parent, name='PAD lab',
+            short_name='CYCLE_PAD_LV_01', size=1,
+        )
+        group.students.add(student)
+        self.activity.groups.add(group)
+        self.refresh([(self.teacher, 1, 1)])
+        waiting = ActivityRealization.objects.create(activity=self.activity)
+        waiting.teachers.add(self.teacher)
+        waiting.groups.add(group)
+        blocked = self.reconcile().preview('schedule', {
+            **self.add_parameters(), 'realization': waiting.pk,
+        })
+        self.assertEqual(blocked.status, 'BLOCKED')
+        self.assertIn('reconcile_pad_exercises', blocked.error)
+        self.assertFalse(Allocation.objects.exists())
+        with self.assertRaisesMessage(CycleBlocked, 'reconcile_pad_exercises'):
+            self.reconcile().preview_automatic(self.activity, self.teacher)
+
+        Allocation.objects.create(
+            timetable=self.timetable, activityRealization=waiting,
+            classroom=self.room, day='MON', start='08:00',
+        )
+        blocked = self.reconcile().preview('retire', {
+            'activity': self.activity.pk, 'teacher': self.teacher.pk,
+            'realization': waiting.pk,
+        })
+        self.assertEqual(blocked.status, 'BLOCKED')
+        self.assertIn('reconcile_pad_exercises', blocked.error)
+        self.assertTrue(waiting.groups.filter(pk=group.pk).exists())
+
+    def test_automatic_preview_skips_pad_cycle_and_schedules_clean_cycle(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        pad_student = Student.objects.create(studentId='TST00002', name='PAD', surname='Student')
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=pad_student, subject=self.subject,
+            study=pad, classyear=8, enrollment_type=5,
+        )
+        parent = Group.objects.create(groupset=self.groupset, name='PAD', short_name='CYCLE_PAD', size=1)
+        pad_group = Group.objects.create(
+            groupset=self.groupset, parent=parent, name='PAD lab', short_name='CYCLE_PAD_LV_01', size=1,
+        )
+        pad_group.students.add(pad_student)
+        self.activity.groups.add(pad_group)
+        self.refresh([(self.teacher, 2, 1)])
+        waiting_pad = ActivityRealization.objects.create(activity=self.activity)
+        waiting_pad.teachers.add(self.teacher)
+        waiting_pad.groups.add(pad_group)
+        waiting_clean = ActivityRealization.objects.create(activity=self.activity)
+        waiting_clean.teachers.add(self.teacher)
+        waiting_clean.groups.add(self.group)
+
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'schedule')
+        self.assertEqual(proposal.plan['realization'], waiting_clean.pk)
+        self.reconcile().apply(proposal)
+        self.assertFalse(Allocation.objects.filter(activityRealization=waiting_pad).exists())
+        self.assertTrue(Allocation.objects.filter(activityRealization=waiting_clean).exists())
+        self.assertTrue(waiting_pad.groups.filter(pk=pad_group.pk).exists())
+
+    def test_automatic_preview_skips_pad_cycle_and_adds_when_entitled(self):
+        pad = Study.objects.create(name='PAD', short_name='PAD')
+        pad_student = Student.objects.create(studentId='TST00002', name='PAD', surname='Student')
+        StudentEnrollment.objects.create(
+            groupset=self.groupset, student=pad_student, subject=self.subject,
+            study=pad, classyear=8, enrollment_type=5,
+        )
+        parent = Group.objects.create(groupset=self.groupset, name='PAD', short_name='CYCLE_PAD', size=1)
+        pad_group = Group.objects.create(
+            groupset=self.groupset, parent=parent, name='PAD lab', short_name='CYCLE_PAD_LV_01', size=1,
+        )
+        pad_group.students.add(pad_student)
+        self.activity.groups.add(pad_group)
+        self.refresh([(self.teacher, 2, 1)])
+        waiting_pad = ActivityRealization.objects.create(activity=self.activity)
+        waiting_pad.teachers.add(self.teacher)
+        waiting_pad.groups.add(pad_group)
+
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.operation, 'add')
+        self.assertEqual([move['group'] for move in proposal.plan['groups']], [self.group.pk])
+        self.assertFalse(Allocation.objects.filter(activityRealization=waiting_pad).exists())
 
     def test_cycle_dropdown_labels_are_compact_and_keep_full_name_tooltips(self):
         from friprosveta.cycle_forms import CycleChangeForm
@@ -293,6 +769,20 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.assertEqual(sections[('LV', (1, 'Enojni'))], [[','.join(sorted((self.teacher.code, self.other.code)))]] )
         self.assertEqual(TeacherSubjectCycles.projected_class_size('CYCLE', self.ttset), 18)
 
+    def test_initial_creation_records_shares_that_self_service_can_reconcile(self):
+        self.refresh([(self.teacher, Decimal('.2'), 1), (self.other, Decimal('.3'), 1)])
+
+        created = self.activity.create_realizations_from_najave(self.ttset)
+
+        self.assertEqual(len(created), 1)
+        reconciler = self.reconcile(self.manager_user)
+        _snapshot, rows = reconciler.source()
+        self.assertEqual(reconciler._actual_unit(created[0], rows),
+                         reconciler._desired_units(self.activity, rows)[0])
+        credits, _physical = reconciler._credits(self.activity, rows)
+        quota, _onsite = reconciler._quota(rows, self.lt.pk)
+        self.assertEqual(credits, quota)
+
     def test_removal_is_zeroed_and_invalid_onsite_is_reported(self):
         self.refresh([(self.teacher, 2, 1), (self.other, 1, 1)])
         row = TeacherSubjectCycles.objects.get(teacher_code="A")
@@ -362,8 +852,9 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.assertTrue(realization.groups.filter(pk=self.group.pk).exists())
         self.assertEqual(Allocation.objects.get(activityRealization=realization).start, params["start"])
 
-    def test_remote_cycle_is_limited_by_studis_onsite_split(self):
-        self.refresh([(self.teacher, 1, 1)])
+    def test_remote_cycle_requires_an_explicit_course_selection(self):
+        from friprosveta.course_delivery_forms import CourseExerciseDeliveryForm
+        self.refresh([(self.teacher, 3, 1)])
         remote = Classroom.objects.create(
             name="Virtual room", short_name="VIRTUAL", capacity=30,
             location=self.room.location, is_virtual=True,
@@ -371,14 +862,49 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.roomset.classrooms.add(remote)
         blocked = self.reconcile().preview("add", {**self.add_parameters(), "room": remote.pk})
         self.assertEqual(blocked.status, "BLOCKED")
-        self.assertIn("remote", blocked.error)
-        self.timetable.min_physical_cycle_percentage = 0
-        self.timetable.save(update_fields=("min_physical_cycle_percentage",))
-        TeacherSubjectCycles.objects.filter(teacher_code="A").update(cycles_on_site=0)
-        proposal = self.reconcile().preview("add", {**self.add_parameters(), "room": remote.pk})
+        self.assertIn("online", blocked.error)
+        cycles = self.activity.create_realizations_from_najave(self.ttset)
+        form = CourseExerciseDeliveryForm(data={"online_cycles": "1", "online_realizations": [cycles[0].pk]},
+            timetable=self.timetable, subject=self.subject, user=self.manager_user, require_selection=True)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        proposal = self.reconcile().preview("schedule", {**self.add_parameters(), "room": remote.pk,
+                                                        "realization": cycles[0].pk})
         self.assertEqual(proposal.status, "PREVIEW", proposal.error)
         applied = self.reconcile().apply(proposal)
         self.assertTrue(Allocation.objects.get(activityRealization=applied.realization).classroom.is_virtual)
+
+    def test_scheduling_preserves_explicit_size_of_an_unplaced_cycle(self):
+        self.refresh([(self.teacher, 1, 1)])
+        realization = ActivityRealization.objects.create(activity=self.activity, intended_size=1)
+        realization.teachers.add(self.teacher)
+        realization.groups.add(self.group)
+        proposal = self.reconcile().preview_automatic(self.activity, self.teacher, realization=realization)
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.assertEqual(proposal.plan['capacity'], 1)
+        self.reconcile().apply(proposal)
+        realization.refresh_from_db()
+        self.assertEqual(realization.intended_size, 1)
+        self.assertEqual(Student.attending([realization.pk]).count(), 1)
+
+    def test_scheduling_cannot_overfill_an_unplaced_cycles_explicit_size(self):
+        self.refresh([(self.teacher, 1, 1)])
+        realization = ActivityRealization.objects.create(activity=self.activity, intended_size=1)
+        realization.teachers.add(self.teacher)
+        realization.groups.add(self.group)
+        student = Student.objects.create(studentId='TST00002', name='Second', surname='Student')
+        StudentEnrollment.objects.create(groupset=self.groupset, subject=self.subject, student=student,
+                                         study=self.study, classyear=1, enrollment_type=4)
+        self.group.students.add(student)
+        self.group.size = 2
+        self.group.save(update_fields=['size'])
+        proposal = self.reconcile().preview('schedule', {**self.add_parameters(), 'realization': realization.pk})
+        self.assertEqual(proposal.status, 'BLOCKED')
+        with self.assertRaises(CycleBlocked):
+            self.reconcile().preview_automatic(self.activity, self.teacher, realization=realization)
+        self.assertFalse(realization.allocations.exists())
+        realization.refresh_from_db()
+        self.assertEqual(realization.intended_size, 1)
 
     def test_studis_import_refuses_different_bound_semester(self):
         self.config.semester = 2
@@ -614,7 +1140,7 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         proposal = self.reconcile().preview('add', self.add_parameters())
         self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
 
-    def test_teacher_unavailability_and_source_onsite_limits_are_checked(self):
+    def test_teacher_unavailability_is_checked_and_legacy_onsite_flags_do_not_force_remote(self):
         self.refresh([(self.teacher, 1, 1)])
         TeacherTimePreference.objects.create(preferenceset=self.prefset, teacher=self.teacher,
                                              day="TUE", start="08:00", duration=2, level="CANT")
@@ -625,8 +1151,8 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.timetable.min_physical_cycle_percentage = 0
         self.timetable.save(update_fields=("min_physical_cycle_percentage",))
         TeacherSubjectCycles.objects.filter(teacher_code="A").update(cycles_on_site=0)
-        blocked = self.reconcile().preview("add", self.add_parameters())
-        self.assertIn("remaining entitlement is remote", blocked.error.lower())
+        proposal = self.reconcile().preview("add", self.add_parameters())
+        self.assertEqual(proposal.status, "PREVIEW", proposal.error)
 
     def test_stale_proposal_is_not_applied_after_studis_revision_changes(self):
         self.refresh([(self.teacher, 1, 1)])
@@ -686,6 +1212,51 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.assertEqual((allocation.day, allocation.start), ("TUE", "08:00"))
         self.assertEqual(self.group.students.count(), 1)
 
+    def test_balanced_cycle_can_retire_after_studis_reduces_entitlement(self):
+        lecture_type = LectureType.objects.create(short_name='P', name='Lecture', duration=2)
+        lecture = Activity.objects.create(activityset=self.activityset, subject=self.subject,
+                                           lecture_type=lecture_type, type='P', duration=2, name='Course lecture')
+        lecture.groups.add(self.parent)
+        students = [self.student]
+        for index in range(4):
+            student = Student.objects.create(studentId=f'BAL{index:05}', name='Balanced', surname=str(index))
+            StudentEnrollment.objects.create(groupset=self.groupset, subject=self.subject, student=student,
+                                             study=self.study, classyear=1, enrollment_type=4)
+            students.append(student)
+        self.parent.students.add(*students)
+        self.group.students.add(*students[1:3])
+        self.group.size = 3
+        self.group.save(update_fields=['size'])
+        second = Group.objects.create(groupset=self.groupset, parent=self.parent, size=2,
+                                      short_name='1_BUN-RI_LV_02', name='Second lab group')
+        second.students.add(*students[3:])
+        self.activity.groups.add(second)
+        source, _source_allocation = self.cycle(group=self.group)
+        target, target_allocation = self.cycle(group=second, day='TUE')
+        self.refresh([(self.teacher, 2, 1)])
+
+        balancer = ExerciseGroupBalancer(self.timetable, self.subject.code)
+        preview = balancer.preview()
+        self.assertFalse(preview.error)
+        self.assertEqual(sorted(preview.loads.values()), [2, 3])
+        balancer.apply(preview.fingerprint)
+        for realization in (source, target):
+            realization.refresh_from_db()
+            self.assertEqual(realization.intended_size, 18)
+
+        self.refresh([(self.teacher, 1, 1)])
+        proposal = self.reconcile().preview('retire', {
+            'activity': self.activity.pk, 'teacher': self.teacher.pk, 'realization': source.pk,
+        })
+        self.assertEqual(proposal.status, 'PREVIEW', proposal.error)
+        self.reconcile().apply(proposal)
+        self.assertFalse(ActivityRealization.objects.filter(pk=source.pk).exists())
+        self.assertEqual(set(Student.objects.filter(groups__realizations=target).values_list('pk', flat=True)),
+                         {student.pk for student in students})
+        target.refresh_from_db()
+        self.assertEqual(target.intended_size, 18)
+        self.assertEqual(Allocation.objects.get(pk=target_allocation.pk).day, 'TUE')
+
     def test_retirement_moves_explicit_follower_attendance(self):
         self.refresh([(self.teacher, 1, 1)])
         old, _ = self.cycle()
@@ -697,6 +1268,110 @@ class CycleReconciliationTests(CycleReconciliationFixtures, TestCase):
         self.assertEqual(proposal.status, "PREVIEW", proposal.error)
         self.reconcile().apply(proposal)
         self.assertEqual(list(self.student.follows.values_list("pk", flat=True)), [target.pk])
+
+    def test_empty_cycle_with_no_groups_or_follows_can_retire(self):
+        self.refresh([(self.teacher, 1, 1)])
+        empty, _ = self.cycle()
+        self.cycle(day="TUE", start="08:00")
+        self.assertFalse(empty.groups.exists() or empty.followers.exists())
+        proposal = self.reconcile().preview("retire", {
+            "activity": self.activity.pk, "teacher": self.teacher.pk,
+            "realization": empty.pk,
+        })
+        self.assertEqual(proposal.status, "PREVIEW", proposal.error)
+        self.assertEqual(proposal.plan["groups"], [])
+        self.assertEqual(proposal.plan["follows"], [])
+        self.reconcile().apply(proposal)
+        self.assertFalse(ActivityRealization.objects.filter(pk=empty.pk).exists())
+
+    def test_group_free_cycle_can_still_be_blocked_by_explicit_followers(self):
+        self.refresh([(self.teacher, 1, 1)])
+        old, _ = self.cycle()
+        self.cycle(day="TUE", start="08:00")
+        self.student.follows.add(old)
+        other_subject = Subject.objects.create(code="OTHER", name="Other")
+        p = LectureType.objects.create(name="Lecture", short_name="P", duration=2)
+        lecture = Activity.objects.create(
+            activityset=self.activityset, subject=other_subject, lecture_type=p,
+            type="P", duration=2,
+        )
+        fixed = ActivityRealization.objects.create(activity=lecture)
+        self.student.follows.add(fixed)
+        Allocation.objects.create(
+            timetable=self.timetable, activityRealization=fixed,
+            classroom=self.room, day="TUE", start="08:00",
+        )
+        proposal = self.reconcile().preview("retire", {
+            "activity": self.activity.pk, "teacher": self.teacher.pk, "realization": old.pk,
+        })
+        self.assertFalse(old.groups.exists())
+        self.assertEqual(proposal.status, "BLOCKED")
+        self.assertIn("explicitly assigned student", proposal.error)
+        override = self.reconcile(self.manager_user).preview("retire", {
+            "activity": self.activity.pk, "teacher": self.teacher.pk, "realization": old.pk,
+            "allow_retirement_clashes": True,
+        })
+        self.assertEqual(override.status, "PREVIEW", override.error)
+        self.assertEqual(override.plan["new_clashes"][0]["student"], self.student.pk)
+
+    def test_manager_can_preview_and_confirm_specific_retirement_clashes(self):
+        self.refresh([(self.teacher, 1, 1)])
+        old, _ = self.cycle(group=self.group)
+        target, _ = self.cycle(day="TUE", start="08:00")
+        conflicting_subject = Subject.objects.create(code="OTHER", name="Other lecture")
+        lecture_type = LectureType.objects.create(short_name="P", name="Lecture", duration=2)
+        lecture = Activity.objects.create(
+            activityset=self.activityset, subject=conflicting_subject,
+            lecture_type=lecture_type, type="P", duration=2,
+        )
+        conflict_group = Group.objects.create(
+            groupset=self.groupset, parent=self.parent, short_name="1_BUN-RI_OTHER", size=1,
+        )
+        conflict_group.students.add(self.student)
+        other = ActivityRealization.objects.create(activity=lecture)
+        other.groups.add(conflict_group)
+        Allocation.objects.create(
+            timetable=self.timetable, activityRealization=other,
+            classroom=self.room, day="TUE", start="08:00",
+        )
+        parameters = {"activity": self.activity.pk, "teacher": self.teacher.pk, "realization": old.pk}
+        blocked = self.reconcile().preview("retire", parameters)
+        self.assertEqual(blocked.status, "BLOCKED")
+        self.assertIn("Group #", blocked.error)
+        with self.assertRaises(PermissionDenied):
+            self.reconcile().preview("retire", {**parameters, "allow_retirement_clashes": True})
+
+        proposal = self.reconcile(self.manager_user).preview(
+            "retire", {**parameters, "allow_retirement_clashes": True},
+        )
+        self.assertEqual(proposal.status, "PREVIEW", proposal.error)
+        self.assertEqual(proposal.plan["student_metrics_before"], [0, 0, 0])
+        self.assertEqual(proposal.plan["student_metrics_after"], [1, 1, 120])
+        self.assertEqual(len(proposal.plan["new_clashes"]), 1)
+        clash = proposal.plan["new_clashes"][0]
+        self.assertEqual(clash["student"], self.student.pk)
+        self.assertEqual({clash["first"]["subject"], clash["second"]["subject"]}, {"CYCLE", "OTHER"})
+        self.assertEqual(clash["minutes"], 120)
+
+        client = Client()
+        client.force_login(self.manager_user)
+        url = reverse("course_cycles", kwargs={
+            "timetable_slug": self.timetable.slug, "subject_code": self.subject.code,
+        })
+        page = client.get(url)
+        self.assertContains(page, self.student.studentId)
+        self.assertContains(page, "I accept the new student clashes")
+        client.post(url, {"action": "apply", "proposal": proposal.pk})
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, "PREVIEW")
+        self.assertTrue(ActivityRealization.objects.filter(pk=old.pk).exists())
+
+        client.post(url, {"action": "apply", "proposal": proposal.pk,
+                          "confirm_retirement_clashes": "on"})
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, "APPLIED", proposal.error)
+        self.assertFalse(ActivityRealization.objects.filter(pk=old.pk).exists())
+        self.assertTrue(target.groups.filter(pk=self.group.pk).exists())
 
     def test_retirement_blocks_if_remaining_capacity_is_insufficient(self):
         self.refresh([(self.teacher, 1, 1)])

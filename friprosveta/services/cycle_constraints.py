@@ -6,11 +6,12 @@ from django.utils.translation import gettext as _
 from timetable.models import (
     ActivityRealization, Allocation, GroupTimePreference, SolverConstraint,
     StudyModule, TagDescriptivePreference, TagTimePreference, TagValuePreference,
-    TeacherTimePreference, TeacherValuePreference, WEEKDAYS, WORKHOURS,
+    TeacherActivityTimePreference, TeacherTimePreference, TeacherValuePreference, WEEKDAYS, WORKHOURS,
 )
 from friprosveta.models import (
     ActivityTypeSchedulingRestriction, ActivityRealizationSchedulingWindow, TeacherSchedulingWindow,
 )
+from friprosveta.services.group_assignment_safety import attendance_overlap
 
 
 def overlap(a, b):
@@ -26,6 +27,8 @@ def slot_errors(timetable, activity, teachers, placement, world, *, exclude_real
     """Check only the proposed change; existing unrelated violations do not gate it."""
     errors = []
     room = placement["room"]
+    if room.is_virtual and activity.type not in ("LV", "AV", "LAB"):
+        errors.append(_("Only exercise activities can be taught online."))
     teacher_ids = {teacher.pk for teacher in teachers}
     allocations = [a for a in world.allocations.values() if a["realization"] != exclude_realization]
     rids = {a["realization"] for a in allocations}
@@ -47,6 +50,8 @@ def slot_errors(timetable, activity, teachers, placement, world, *, exclude_real
             teacher_id__in=teacher_ids, preferenceset=timetable.preferenceset, level__in=("CANT", "HATE")
         )) + list(TagTimePreference.objects.filter(
             tag_id__in=teacher_tags, preferenceset=timetable.preferenceset, level__in=("CANT", "HATE")
+        )) + list(TeacherActivityTimePreference.objects.filter(
+            teacher_id__in=teacher_ids, activity=activity, preferenceset=timetable.preferenceset, level="CANT",
         ))
         not_overlap = set(activity.mustNotOverlap.values_list("pk", flat=True))
         for module in StudyModule.objects.filter(timetable=timetable, active=True, activities=activity).prefetch_related("activities", "non_overlapping_with__activities"):
@@ -206,7 +211,8 @@ def group_can_attend(gid, placement, world, *, exclude_realization=None):
         return False
     lineage = world.availability.lineage(gid)
     for a in world.allocations.values():
-        if a["realization"] == exclude_realization or not overlap(placement, a):
+        if (a["realization"] == exclude_realization or a['id'] == placement.get('id')
+                or not attendance_overlap(placement, a)):
             continue
         for other in world.realization_groups[a["realization"]]:
             if other in lineage or gid in world.availability.lineage(other):

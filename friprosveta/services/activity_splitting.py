@@ -44,6 +44,12 @@ def split_activity(tt, activity, splits):
             new_activity.required_rooms.add(*original_activity.required_rooms.all())
             new_activity.tags.add(*original_activity.tags.all())
             new_activity.teachers.add(*original_activity.teachers.all())
+            for preference in timetable.models.TeacherActivityTimePreference.objects.filter(activity=original_activity):
+                timetable.models.TeacherActivityTimePreference.objects.create(
+                    activity=new_activity, teacher_id=preference.teacher_id,
+                    preferenceset_id=preference.preferenceset_id, level=preference.level,
+                    day=preference.day, start=preference.start, duration=preference.duration, weight=preference.weight,
+                )
             for requirement in timetable.models.NRequirementsPerStudent.objects.filter(
                 activity=original_activity
             ):
@@ -63,6 +69,10 @@ def split_activity(tt, activity, splits):
                 new_realization.teachers.add(*realization.teachers.all())
             all_activities.append(new_activity)
 
+        if activity.type in ("LV", "AV", "LAB"):
+            timetable.models.CourseExerciseDeliveryPreference.objects.filter(
+                timetable__activityset=activity.activityset, subject=activity.subject, online_cycles__gt=0,
+            ).update(assignment_confirmed=False, assignment_signature="")
         tag = timetable.models.Tag.objects.create(
             name="12 ur med {0}".format(original_activity.subject.short_name)
         )

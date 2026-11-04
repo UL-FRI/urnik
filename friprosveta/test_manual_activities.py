@@ -164,6 +164,122 @@ class ManualActivityTest(TestCase):
             self.subject.activities.filter(activityset=self.timetable.activityset).exists()
         )
 
+    def test_two_tutorial_meetings_keep_independent_settings(self):
+        tutorial = LectureType.objects.create(name="Tutorske vaje", short_name="TUT", duration=2)
+        client = Client()
+        client.force_login(User.objects.create_user("tutorial-operator", is_superuser=True))
+        url = "/solver/{}/manual-activities/new/".format(self.timetable.slug)
+        common = {
+            "subject": self.subject.pk, "lecture_type": tutorial.pk, "duration": 2,
+            "enabled": "on", "teachers": [self.teacher.pk], "groups": [self.group.pk],
+            "locations": [self.location.pk], "requirements": [self.computer.pk],
+        }
+        first = client.post(url, {
+            **common, "name": "Tutorial A", "fixed_day": "TUE", "fixed_start": "17:00",
+            "fixed_room": self.room.pk,
+        })
+        self.assertEqual(first.status_code, 302)
+        second = client.post(url, {
+            **common, "name": "Tutorial B", "fixed_day": "WED", "fixed_start": "17:00",
+            "fixed_room": self.room.pk,
+        })
+        self.assertEqual(second.status_code, 302, getattr(second, "context", None) and second.context["form"].errors)
+        entries = list(ManualActivity.objects.filter(timetable=self.timetable, subject=self.subject,
+                                                     lecture_type=tutorial).order_by("pk"))
+        self.assertEqual(len(entries), 2)
+        self.assertNotEqual(entries[0].activity_id, entries[1].activity_id)
+        self.assertEqual([entry.activity.short_name for entry in entries],
+                         ["ALUO_TUT", "ALUO_TUT_{}".format(entries[1].pk)])
+        for entry, name, day in zip(entries, ("Tutorial A", "Tutorial B"), ("TUE", "WED")):
+            activity = entry.activity
+            allocation = activity.realizations.get().allocations.get(timetable=self.timetable)
+            self.assertEqual((activity.name, allocation.day, allocation.start), (name, day, "17:00"))
+            self.assertEqual(list(activity.groups.values_list("pk", flat=True)), [self.group.pk])
+        apply_manual_activities(self.timetable)
+        entries[0].activity.refresh_from_db()
+        self.assertEqual(entries[0].activity.name, "Tutorial A")
+        self.assertEqual(entries[0].activity.realizations.get().allocations.get(timetable=self.timetable).day, "TUE")
+        edit = client.post("/solver/{}/manual-activities/{}/edit/".format(self.timetable.slug, entries[1].pk), {
+            **common, "name": "Tutorial B edited", "fixed_day": "THU", "fixed_start": "17:00",
+            "fixed_room": self.room.pk,
+        })
+        self.assertEqual(edit.status_code, 302)
+        entries[0].activity.refresh_from_db()
+        entries[1].activity.refresh_from_db()
+        self.assertEqual(entries[0].activity.name, "Tutorial A")
+        self.assertEqual(entries[0].activity.realizations.get().allocations.get(timetable=self.timetable).day, "TUE")
+        self.assertEqual(entries[1].activity.name, "Tutorial B edited")
+        self.assertEqual(entries[1].activity.realizations.get().allocations.get(timetable=self.timetable).day, "THU")
+
+    def test_duplicate_manual_activity_prefills_settings_but_not_placement(self):
+        original = self.create_entry(name="Tutorial A", fixed_day="TUE", fixed_start="17:00",
+                                     fixed_room=self.room)
+        apply_manual_activities(self.timetable)
+        client = Client()
+        client.force_login(User.objects.create_user("copy-operator", is_superuser=True))
+        url = "/solver/{}/manual-activities/new/".format(self.timetable.slug)
+        response = client.get(url + "?copy={}".format(original.pk))
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertEqual(form["subject"].value(), self.subject.pk)
+        self.assertEqual(form["groups"].value(), [self.group.pk])
+        self.assertEqual(form["teachers"].value(), [self.teacher.pk])
+        self.assertIsNone(form["fixed_day"].value())
+        self.assertIsNone(form["fixed_room"].value())
+
+        list_page = client.get("/solver/{}/manual-activities/".format(self.timetable.slug))
+        self.assertContains(list_page, "Tutorial A")
+        self.assertContains(list_page, "?copy={}".format(original.pk))
+
+    def test_duplicate_manual_activity_rejects_invalid_source_ids(self):
+        original = self.create_entry(name="Original session")
+        client = Client()
+        client.force_login(User.objects.create_user("invalid-copy-operator", is_superuser=True))
+        url = "/solver/{}/manual-activities/new/".format(self.timetable.slug)
+        before = list(ManualActivity.objects.order_by("pk").values())
+        for source_id in ("abc", "", "1.5", "0", "-1", str(original.pk + 1), str(2 ** 100), "9" * 5000):
+            with self.subTest(source_id=source_id):
+                self.assertEqual(client.get(url, {"copy": source_id}).status_code, 404)
+        self.assertEqual(list(ManualActivity.objects.order_by("pk").values()), before)
+
+    def test_duplicate_manual_activity_cannot_copy_another_timetable_entry(self):
+        original = self.create_entry(name="Other timetable session")
+        other_timetable = Timetable.objects.create(slug="other-manual-tt", name="Other manual timetable")
+        original.timetable = other_timetable
+        original.save(update_fields=["timetable"])
+        client = Client()
+        client.force_login(User.objects.create_user("scoped-copy-operator", is_superuser=True))
+        url = "/solver/{}/manual-activities/new/".format(self.timetable.slug)
+        self.assertEqual(client.get(url, {"copy": original.pk}).status_code, 404)
+        original.refresh_from_db()
+        self.assertEqual(original.timetable_id, other_timetable.pk)
+        self.assertEqual(ManualActivity.objects.count(), 1)
+
+    def test_adding_another_entry_does_not_reapply_unrelated_manual_activities(self):
+        first = self.create_entry(name="First session", fixed_day="TUE", fixed_start="17:00",
+                                  fixed_room=self.room)
+        apply_manual_activities(self.timetable)
+        first.refresh_from_db()
+        additional_group = Group.objects.create(
+            groupset=self.timetable.groupset, name="Added later", short_name="1_LATER", size=1,
+        )
+        first.activity.groups.add(additional_group)
+        first.activity.realizations.get().groups.add(additional_group)
+
+        another_subject = Subject.objects.create(code="90067", name="Another tutorial")
+        client = Client()
+        client.force_login(User.objects.create_user("second-operator", is_superuser=True))
+        response = client.post("/solver/{}/manual-activities/new/".format(self.timetable.slug), {
+            "subject": another_subject.pk, "lecture_type": self.lecture_type.pk,
+            "duration": 3, "enabled": "on", "teachers": [self.teacher.pk],
+            "groups": [self.group.pk], "locations": [self.location.pk],
+            "fixed_day": "WED", "fixed_start": "17:00", "fixed_room": self.room.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(first.activity.groups.filter(pk=additional_group.pk).exists())
+        self.assertTrue(first.activity.realizations.get().groups.filter(pk=additional_group.pk).exists())
+        self.assertEqual(first.activity.realizations.get().allocations.get(timetable=self.timetable).day, "TUE")
+
     def test_removing_entry_also_removes_generated_solver_constraint(self):
         entry = self.create_entry(
             fixed_day="TUE", fixed_start="17:00", fixed_room=self.room

@@ -15,11 +15,18 @@ from friprosveta.models import (
     TeacherSchedulingWindow,
 )
 from friprosveta.services.group_coverage import missing_realization_group_messages
+from friprosveta.services.activity_time_preferences import ActivityTimePreferenceIndex
+from friprosveta.services.cycle_delivery import (
+    ONLINE_ACTIVITY_TYPES, activity_delivery_counts, cycle_delivery_allowance, choose_online_realizations,
+)
+from friprosveta.services.group_assignment_safety import timetable_operation_lock
+from friprosveta.services.pad_groups import is_pad_group_name
 from timetable.models import (
     AFTERHOURS,
     WORKHOURS,
     WEEKDAYS,
     Allocation,
+    ActivityRealization,
     Group,
     GroupValuePreference,
     GroupTimePreference,
@@ -83,26 +90,27 @@ class ORToolsTimetableSolver:
         return getattr(self.weight_settings, name)
 
     def solve_and_save(self):
-        result = self.solve()
-        if not result.success:
+        with timetable_operation_lock(self.timetable):
+            result = self.solve()
+            if not result.success:
+                return result
+
+            with transaction.atomic():
+                allocations_to_replace = Allocation.objects.filter(timetable=self.timetable)
+                if self.options.ready_only:
+                    allocations_to_replace = allocations_to_replace.filter(
+                        activityRealization_id__in={
+                            allocation.activityRealization_id
+                            for allocation in result.allocations
+                        }
+                    )
+                allocations_to_replace.delete()
+                Allocation.objects.bulk_create(result.allocations)
+
+            result.messages.append(
+                f"Generated {len(result.allocations)} allocations for timetable {self.timetable.slug}."
+            )
             return result
-
-        with transaction.atomic():
-            allocations_to_replace = Allocation.objects.filter(timetable=self.timetable)
-            if self.options.ready_only:
-                allocations_to_replace = allocations_to_replace.filter(
-                    activityRealization_id__in={
-                        allocation.activityRealization_id
-                        for allocation in result.allocations
-                    }
-                )
-            allocations_to_replace.delete()
-            Allocation.objects.bulk_create(result.allocations)
-
-        result.messages.append(
-            f"Generated {len(result.allocations)} allocations for timetable {self.timetable.slug}."
-        )
-        return result
 
     def solve(self):
         started_at = time.monotonic()
@@ -267,6 +275,7 @@ class ORToolsTimetableSolver:
 
         room_blocked = self._build_room_blocked(rooms, weekday_codes, slots_per_day, room_unavailable)
         teacher_time_prefs, group_time_prefs, tag_time_prefs = self._build_want_preferences()
+        activity_time_prefs = ActivityTimePreferenceIndex(self.timetable)
         allocation_locks = self._build_allocation_locks(existing_allocations)
         hard_allocation_locks = self._build_hard_allocation_locks(existing_allocations)
 
@@ -332,13 +341,11 @@ class ORToolsTimetableSolver:
         if fixed_occupancy_error:
             return self._failure(fixed_occupancy_error)
         realization_tag_ids = self._build_realization_tag_ids(realizations)
-        teacher_site_cycles = self._teacher_site_cycles(realizations)
-        remote_realization_ids = {
-            realization_id
-            for data in teacher_site_cycles.values()
-            if data["physical_count"] < len(data["realization_ids"])
-            for realization_id in data["realization_ids"]
-        }
+        try:
+            remote_realization_ids = choose_online_realizations(self.timetable)
+            teacher_site_cycles = self._teacher_site_cycles(realizations)
+        except ValueError as error:
+            return self._failure(str(error))
         if remote_realization_ids and not virtual_rooms:
             return self._failure(
                 "Teacher-specific remote cycles require at least one classroom marked as virtual."
@@ -376,8 +383,8 @@ class ORToolsTimetableSolver:
                 if not supported_activity_types.get(room.id)
                 or realization.activity.type in supported_activity_types[room.id]
             ]
-            if realization.id in remote_realization_ids:
-                physical_rooms.extend(virtual_rooms)
+            if realization.activity.type in ONLINE_ACTIVITY_TYPES and realization.id in remote_realization_ids:
+                physical_rooms = [room for room in virtual_rooms if not fixed_room_sets or all(room.pk in ids for ids in fixed_room_sets)]
             realization_preferred_rooms[realization.id] = physical_rooms
 
         self._room_capacity_messages = self._build_room_capacity_messages(
@@ -480,6 +487,10 @@ class ORToolsTimetableSolver:
                     teacher_unavailable,
                     group_unavailable,
                 )
+                activity_blocked = activity_time_prefs.blocked_hours(realization.activity_id, teacher_ids, day_code)
+                for hour_idx, hour in enumerate(work_hours):
+                    if hour in activity_blocked:
+                        blocked[hour_idx] = True
                 for start_idx in range(0, slots_per_day - duration + 1):
                     if any(
                         restriction_weights.get(hour_idx) == 100
@@ -495,6 +506,10 @@ class ORToolsTimetableSolver:
                         continue
                     time_candidates += 1
                     hours = list(range(start_idx, start_idx + duration))
+                    activity_time_score = round(100 * activity_time_prefs.score(
+                        realization.activity_id, teacher_ids, day_code,
+                        work_hours[start_idx:start_idx + duration],
+                    ))
                     for room in preferred_rooms:
                         room_starts = allowed_room_starts.get(
                             (room.id, realization.activity.type)
@@ -542,6 +557,8 @@ class ORToolsTimetableSolver:
                             tag_time_prefs,
                             allocation_locks,
                         )
+                        if activity_time_score:
+                            objective_terms.append(activity_time_score * var)
                         self._add_scheduling_window_objective_terms(
                             objective_terms,
                             var,
@@ -1481,7 +1498,7 @@ class ORToolsTimetableSolver:
     @staticmethod
     def _is_pad_group(group):
         """PAD groups are synthetic enrolment placeholders, not scheduling cohorts."""
-        return group.short_name == "VSI_PADALCI" or group.short_name.endswith("_PAD")
+        return is_pad_group_name(group.short_name)
 
     def _build_solver_realization_groups(self, realizations):
         groups_by_realization = {}
@@ -1698,16 +1715,16 @@ class ORToolsTimetableSolver:
     def _build_teacher_unavailable(self):
         unavailable = defaultdict(lambda: defaultdict(set))
         prefset = self.timetable.preferenceset
-        for teacher in self.timetable.teachers.all():
-            for pref in teacher.time_preferences.filter(
-                preferenceset=prefset, level__in=HARD_UNAVAILABLE_LEVELS
-            ):
-                unavailable[teacher.id][pref.day].update(preference_hours(pref))
-            for pref in TagTimePreference.objects.filter(
-                preferenceset=prefset,
-                tag__teachers=teacher,
-                level__in=HARD_UNAVAILABLE_LEVELS,
-            ).distinct():
+        # Realization-only teacher assignments also need global restrictions;
+        # activity.teachers can lag behind manual realization edits.
+        for pref in TeacherTimePreference.objects.filter(
+            preferenceset=prefset, level__in=HARD_UNAVAILABLE_LEVELS,
+        ):
+            unavailable[pref.teacher_id][pref.day].update(preference_hours(pref))
+        for pref in TagTimePreference.objects.filter(
+            preferenceset=prefset, level__in=HARD_UNAVAILABLE_LEVELS,
+        ).select_related("tag").prefetch_related("tag__teachers"):
+            for teacher in pref.tag.teachers.all():
                 unavailable[teacher.id][pref.day].update(preference_hours(pref))
 
         for allocation in self._respected_allocations():
@@ -1954,7 +1971,6 @@ class ORToolsTimetableSolver:
 
     def _teacher_site_cycles(self, realizations):
         """Map each activity/teacher pair to its required physical realizations."""
-        from frinajave.models import TeacherSubjectCycles
         from friprosveta.models import Activity as FriActivity
 
         activities = {
@@ -1963,17 +1979,6 @@ class ORToolsTimetableSolver:
                 activity_ptr_id__in={r.activity_id for r in realizations}
             ).select_related("subject", "lecture_type")
         }
-        entries = defaultdict(lambda: {"cycles": 0, "cycles_on_site": 0})
-        for entry in TeacherSubjectCycles.objects.filter(
-            timetable_set__timetables=self.timetable,
-            cycles__gt=0,
-        ):
-            key = (entry.subject_code, entry.lecture_type, entry.teacher_code)
-            entries[key]["cycles"] += entry.cycles
-            entries[key]["cycles_on_site"] += (
-                entry.cycles if entry.cycles_on_site is None else entry.cycles_on_site
-            )
-
         realization_ids = defaultdict(list)
         teachers = {}
         for realization in realizations:
@@ -1985,16 +1990,34 @@ class ORToolsTimetableSolver:
                 realization_ids[(realization.activity_id, teacher.id)].append(realization.id)
 
         result = {}
+        counts = {}
+        actual_ids = defaultdict(set)
+        for activity_id, realization_id, teacher_id in ActivityRealization.teachers.through.objects.filter(
+            activityrealization__activity_id__in=activities,
+        ).values_list("activityrealization__activity_id", "activityrealization_id", "teacher_id"):
+            actual_ids[(activity_id, teacher_id)].add(realization_id)
+        selected_ids = [realization.pk for realization in realizations]
+        outside_online_counts = defaultdict(int)
+        for activity_id, teacher_id, _rid in Allocation.objects.filter(
+            timetable=self.timetable, activityRealization__activity_id__in=activities, classroom__is_virtual=True,
+        ).exclude(activityRealization_id__in=selected_ids).values_list(
+            "activityRealization__activity_id", "activityRealization__teachers__pk", "activityRealization_id",
+        ).distinct():
+            outside_online_counts[(activity_id, teacher_id)] += 1
         for (activity_id, teacher_id), ids in realization_ids.items():
             activity = activities[activity_id]
             teacher = teachers[teacher_id]
-            entry = entries.get(
-                (activity.subject.code, activity.lecture_type_id, teacher.code)
+            if activity_id not in counts:
+                counts[activity_id] = activity_delivery_counts(activity, self.timetable)
+            allowance = cycle_delivery_allowance(
+                activity, self.timetable, teacher, counts_and_rows=counts[activity_id],
             )
-            if entry is None:
-                continue
-            remote_count = math.ceil(entry["cycles"] - entry["cycles_on_site"])
-            physical_count = max(0, len(ids) - max(0, remote_count))
+            allowance.validate()
+            outside_online = outside_online_counts[(activity_id, teacher_id)]
+            remote_count = allowance.requested - outside_online
+            if not 0 <= remote_count <= len(ids):
+                raise ValueError("The selected realizations cannot satisfy the whole online-cycle request; include the other cycles in this run.")
+            physical_count = len(ids) - remote_count
             result[(activity_id, teacher_id)] = {
                 "physical_count": physical_count,
                 "realization_ids": ids,
