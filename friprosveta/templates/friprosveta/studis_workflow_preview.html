@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Studis workflow" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <style>
   .studis-workflow-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   .studis-workflow-panel { border: 1px solid #d4d9df; border-top: 4px solid #2b4f89; padding: .85rem 1rem 1rem; }
@@ -16,6 +16,7 @@
 <p><a href="{% url "solver_dashboard" timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
 
 <p>{% trans "These actions import data from Studis and rebuild local objects before solver preparation. Preview each command first, then run it." %}</p>
+<p>{% trans "For an already published timetable, refresh Studis enrollment and teaching announcements, then run the complete published maintenance sequence." %} <a href="{% url 'post_allocation_workflows' timetable_slug=timetable_slug %}">{% trans "Published timetable maintenance" %}</a></p>
 
 {% if studis_workflow_status and studis_workflow_status.is_running %}
   <div class="studis-workflow-status">
@@ -91,7 +92,8 @@
 
   <section class="studis-workflow-panel">
     <h3>{% trans "Create realizations" %}</h3>
-    <p>{% trans "Create activity realizations for the selected timetable set." %}</p>
+    <p>{% trans "Create teacher-assigned realizations from imported najave, using the announced cycle counts and instruction styles. Existing realizations and manual activities are skipped." %}</p>
+    <p>{% trans "Student groups are assigned separately: after importing students, run Prepare groups, then Fill groups." %} <a href="{% url 'preparation_preview' timetable_slug=timetable_slug %}">{% trans "Prepare groups" %}</a></p>
     <form method="post">
       {% csrf_token %}
       {{ create_realizations_form.as_p }}

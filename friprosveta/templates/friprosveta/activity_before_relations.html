@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Before relations" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <style>
   .before-form { max-width: 54rem; border-top: 4px solid #2B4F89; padding-top: .8rem; }
   .before-form p { margin: 1rem 0; }
@@ -61,7 +61,8 @@
     search.addEventListener('input', () => {
       const term = search.value.trim().toLowerCase();
       Array.from(select.options).forEach((option) => {
-        option.hidden = Boolean(term) && !option.text.toLowerCase().includes(term);
+        const searchText = (option.text + ' ' + option.title).toLowerCase();
+        option.hidden = Boolean(term) && !searchText.includes(term);
       });
     });
   });

@@ -1,0 +1,82 @@
+/* Solver setup uses the same restrained Urnik controls as cycle self-service. */
+#container:has(.solver-page) { min-width: 0; }
+.solver-page { color: #4d4d4d; font: 13px/1.5 Arial, Helvetica, sans-serif; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.solver-page h1, .solver-page h2, .solver-page h3, .solver-page h4 {
+    color: #2b4f89; font-family: Georgia, Times, serif; font-weight: normal;
+    letter-spacing: normal; text-transform: none;
+}
+.solver-page h1 { font-size: 2.1em; line-height: 1.25; margin: 5px 0 18px; }
+.solver-page h2 { font-size: 1.5em; margin: 22px 0 10px; }
+.solver-page h3 { font-size: 1.15em; margin: 12px 0 8px; }
+.solver-page p { margin: 0 0 12px; }
+.solver-page a { color: #ac0e02; text-decoration: none; }
+.solver-page a:hover { text-decoration: underline; }
+.solver-page form, .solver-page form > p, .solver-page label { min-width: 0; max-width: 100%; }
+.solver-page form > p { margin: 12px 0; }
+.solver-page form > p > label { display: block; margin: 0 0 4px; font-weight: bold; }
+.solver-page form > p > input[type="checkbox"] + label { display: inline; margin-left: 4px; font-weight: normal; }
+.solver-page form :is(select, textarea, input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="url"]) {
+    box-sizing: border-box; min-width: 0; max-width: 100%; width: min(100%, 36rem);
+    padding: 6px 8px; border: 1px solid #aaa; border-radius: 0;
+    background: #fff; color: #333; font: inherit;
+}
+.solver-page select:not([multiple]) { white-space: nowrap; text-overflow: ellipsis; }
+.solver-page form select[multiple], .solver-page .solver-form select[multiple],
+.solver-page .manual-form select[multiple], .solver-page .before-form select[multiple] {
+    min-width: 0; max-width: 100%; width: min(100%, 36rem);
+}
+.solver-page .window-cell input[type="number"], .solver-page .window-grid input[type="number"] {
+    width: 4.5rem; max-width: 100%; padding: .3rem; text-align: center;
+}
+.solver-page .helptext { display: block; color: #717171; font-size: .9em; margin-top: 4px; }
+.solver-page .errorlist { color: #ac0e02; list-style: disc; padding-left: 18px; margin: 5px 0; }
+.solver-page button, .solver-page input[type="submit"], .solver-page .solver-form button,
+.solver-page .manual-form button, .solver-page .category-page button,
+.solver-page .before-form button, .solver-page .remove-relation button {
+    display: inline-block; max-width: 100%; padding: 6px 12px; margin: 4px 4px 4px 0;
+    border: 1px solid #b7b7b7; border-radius: 0; background: #efefef;
+    box-shadow: none; color: #ac0e02; font: inherit; cursor: pointer;
+    white-space: normal; overflow-wrap: anywhere;
+}
+.solver-page button:hover, .solver-page input[type="submit"]:hover,
+.solver-page .solver-form button:hover, .solver-page .manual-form button:hover,
+.solver-page .category-page button:hover, .solver-page .before-form button:hover {
+    background: #e2e2e2; border-color: #999;
+}
+.solver-page :is(a, button, input, select, textarea):focus-visible { outline: 2px solid #2b4f89; outline-offset: 2px; }
+.solver-page :is(.solver-card-grid, .studis-workflow-grid, .maintenance-grid, .category-options) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.solver-page :is(.solver-card, .studis-workflow-panel, .maintenance-card, .category-option) {
+    box-sizing: border-box; min-width: 0; border-color: #ddd; background: #fff;
+}
+.solver-page :is(.solver-card, .studis-workflow-panel, .maintenance-card) { border-top-color: #2b4f89; }
+.solver-page .category-option { border-left-color: #2b4f89; }
+.solver-page .solver-card:hover { box-shadow: none; }
+.solver-page .solver-card-link, .solver-page .solver-card-link:hover { color: inherit; text-decoration: none; }
+.solver-page .solver-card-link strong { color: #ac0e02; }
+.solver-page :is(.solver-actions, .solver-toolbar, .module-actions) a {
+    display: inline-block; max-width: 100%; padding: 6px 11px;
+    border: 1px solid #b7b7b7; background: #efefef; color: #ac0e02;
+    white-space: normal; overflow-wrap: anywhere;
+}
+.solver-page :is(.solver-actions, .solver-toolbar, .module-actions) a:hover {
+    background: #e2e2e2; border-color: #999; color: #ac0e02;
+}
+.solver-page :is(.podatkiTwo, .solver-table-scroll, .window-grid-wrap) {
+    min-width: 0; max-width: 100%; overflow-x: auto;
+}
+.solver-page table:not(.window-grid) { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
+.solver-page table:not(.window-grid) th, .solver-page table:not(.window-grid) td {
+    padding: 8px 10px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top;
+}
+.solver-page table:not(.window-grid) th { color: #2b4f89; background: #edf0f4; font-weight: bold; }
+.solver-page table:not(.window-grid) td { overflow-wrap: anywhere; }
+.solver-page .window-grid { min-width: 42rem; }
+.solver-page pre { max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.solver-page code { overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+    .solver-page .window-grid { width: 100%; }
+    .solver-page .solver-card-grid, .solver-page .studis-workflow-grid,
+    .solver-page .maintenance-grid, .solver-page .category-options { grid-template-columns: minmax(0, 1fr); }
+}

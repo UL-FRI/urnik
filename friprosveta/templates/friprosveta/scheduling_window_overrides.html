@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "Realization scheduling overrides" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <h1>{% trans "Scheduling window overrides" %}: {{ timetable.name }}</h1>
 <p><a href="{% url "scheduling_windows" timetable_slug=timetable_slug %}">{% trans "Back to activity type windows" %}</a></p>
 <style>
@@ -20,12 +20,12 @@
 {% if selected_teacher %}
 <p>{% trans "Checked slots define this teacher's window. At weight 100, unchecked slots are unavailable; otherwise they are less preferred. Each day must remain contiguous." %}</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="form_type" value="teacher"><input type="hidden" name="teacher" value="{{ selected_teacher.id }}">{{ teacher_form.non_field_errors }}
-<table class="window-grid"><thead><tr><th>{% trans "Time" %}</th>{% for day, day_label in weekdays %}<th>{{ day_label }}</th>{% endfor %}</tr></thead><tbody>{% for row in teacher_form.rows %}<tr><th>{{ row.hour }}</th>{% for cell in row.cells %}<td><label class="window-cell">{{ cell.field }}</label></td>{% endfor %}</tr>{% endfor %}<tr><th>{% trans "Weight" %}</th>{% for cell in teacher_form.weight_cells %}<td>{{ cell.field }}</td>{% endfor %}</tr></tbody></table>
+<div class="solver-table-scroll"><table class="window-grid"><thead><tr><th>{% trans "Time" %}</th>{% for day, day_label in weekdays %}<th>{{ day_label }}</th>{% endfor %}</tr></thead><tbody>{% for row in teacher_form.rows %}<tr><th>{{ row.hour }}</th>{% for cell in row.cells %}<td><label class="window-cell">{{ cell.field }}</label></td>{% endfor %}</tr>{% endfor %}<tr><th>{% trans "Weight" %}</th>{% for cell in teacher_form.weight_cells %}<td>{{ cell.field }}</td>{% endfor %}</tr></tbody></table></div>
 <p><button type="submit">{% trans "Save teacher window" %}</button></p></form>
 {% endif %}
-{% if teacher_overrides %}<h2>{% trans "Current teacher overrides" %}</h2><table><thead><tr><th>{% trans "Teacher" %}</th><th>{% trans "Day" %}</th><th>{% trans "Window" %}</th><th>{% trans "Weight" %}</th></tr></thead><tbody>{% for override in teacher_overrides %}<tr><td>{{ override.teacher }}</td><td>{{ override.get_day_display }}</td><td>{% if override.unrestricted %}{% trans "Unrestricted" %}{% elif override.unavailable %}{% trans "Unavailable" %}{% else %}{{ override.start }}–{{ override.end }}{% endif %}</td><td>{{ override.weight }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if teacher_overrides %}<h2>{% trans "Current teacher overrides" %}</h2><div class="solver-table-scroll"><table><thead><tr><th>{% trans "Teacher" %}</th><th>{% trans "Day" %}</th><th>{% trans "Window" %}</th><th>{% trans "Weight" %}</th></tr></thead><tbody>{% for override in teacher_overrides %}<tr><td>{{ override.teacher }}</td><td>{{ override.get_day_display }}</td><td>{% if override.unrestricted %}{% trans "Unrestricted" %}{% elif override.unavailable %}{% trans "Unavailable" %}{% else %}{{ override.start }}–{{ override.end }}{% endif %}</td><td>{{ override.weight }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 <h2>{% trans "Realization override" %}</h2>
 <p>{% trans "Use this only for an exception to a teacher override." %}</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="form_type" value="realization">{{ form.as_p }}<p><button type="submit">{% trans "Save realization override" %}</button></p></form>
-{% if overrides %}<h2>{% trans "Current overrides" %}</h2><table><thead><tr><th>{% trans "Realization" %}</th><th>{% trans "Day" %}</th><th>{% trans "Window" %}</th><th>{% trans "Weight" %}</th></tr></thead><tbody>{% for override in overrides %}<tr><td>{{ override.realization }}</td><td>{{ override.get_day_display }}</td><td>{% if override.unrestricted %}{% trans "Unrestricted" %}{% else %}{{ override.start }}–{{ override.end }}{% endif %}</td><td>{{ override.weight }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if overrides %}<h2>{% trans "Current overrides" %}</h2><div class="solver-table-scroll"><table><thead><tr><th>{% trans "Realization" %}</th><th>{% trans "Day" %}</th><th>{% trans "Window" %}</th><th>{% trans "Weight" %}</th></tr></thead><tbody>{% for override in overrides %}<tr><td>{{ override.realization }}</td><td>{{ override.get_day_display }}</td><td>{% if override.unrestricted %}{% trans "Unrestricted" %}{% else %}{{ override.start }}–{{ override.end }}{% endif %}</td><td>{{ override.weight }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 {% endblock %}

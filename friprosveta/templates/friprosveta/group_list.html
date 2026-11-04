@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "settings" %} - {% trans "group choice" %}{% endblock %}
+{% block media %}{% include "friprosveta/_preference_styles.html" %}{% endblock %}
 {% block body %}
+<div class="preference-page">
 <h1>{% trans "Group settings" %}</h1>
-<p>
+<ul class="preference-list">
     {% for group in object_list %}
-    <a href="{% url "group_single_preferences" timetable_slug=timetable_slug group_id=group.id %}/">{{group}}</a></br>
+    <li><a href="{% url 'group_single_preferences' timetable_slug=timetable_slug group_id=group.id %}">{{group}}</a></li>
     {% endfor %}
-</p>
+</ul>
+</div>
 {% endblock %}

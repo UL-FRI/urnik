@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% load timetable_extras %}
-<html lang="sl-SI">
-<head>
 {% block title %}URNIK - nastavitve{% endblock %}
+{% block media %}{% include "friprosveta/_preference_styles.html" %}{% endblock %}
 {% block body %}
 {{activity_requirement_formset.media}}
 {{activity_formset.media}}
@@ -273,7 +272,7 @@ $(document).ready(function(){
 
 //--> 
 </script> 
-<body>
+<div class="preference-page">
 
 <h1>Vnos časovnih omejitev</h1>
 <h2>{{form.teacher}}</h2>
@@ -306,13 +305,14 @@ Upoštevale se bodo želje, oddane do 1. januarja 2012.
 Želje uspešno vnešene.
 </p>
 {% endif %}
-<p>
 <form action="" method="POST">{% csrf_token %}
     {{form.timePreferences.teacher}}
     {{form.timePreferences.preferenceset}}
+    <div class="preference-grid">
     <table class="time_preferences">
         {{form.timePreferences.as_table}}
     </table>
+    </div>
 <h2>Zahteve predmetov</h2>
 <p>
 V primeru, da za izvajanje predmetov potrebujete posebno opremo, ki je praviloma
@@ -345,6 +345,5 @@ V primeru, da imate še kakšno pripombo v zvezi z urnikom, jo dodajte spodaj.
     </table>
     <input type="submit" value="Submit" />
 </form>
-</p></body>
-</html>
+</div>
 {% endblock %}

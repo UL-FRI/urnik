@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}URNIK - nastavitve - izbira urnika{% endblock %}
+{% block media %}{% include "friprosveta/_preference_styles.html" %}{% endblock %}
 {% block body %}
+<div class="preference-page">
 <h1>Nastavitve učiteljev - urniki</h1>
-<p>
+<ul class="preference-list">
     {% for timetable in object_list %}
-    <a href="{{timetable.id}}/">{{timetable}}</a></br>
+    <li><a href="{{timetable.id}}/">{{timetable}}</a></li>
     {% endfor %}
-</p>
+</ul>
+</div>
 {% endblock %}

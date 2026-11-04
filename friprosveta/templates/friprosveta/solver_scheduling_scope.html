@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "Scheduling scope" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <h1>{% trans "Scheduling scope" %}: {{ timetable.name }}</h1>
 <p><a href="{% url "solver_dashboard" timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
 <p>{% trans "Exclude only activities that are managed outside the timetable solver, such as Sportna vzgoja." %}</p>
@@ -16,7 +16,7 @@
 <form method="post">
   {% csrf_token %}
   {{ formset.management_form }}
-  <table>
+  <div class="solver-table-scroll"><table>
     <thead>
       <tr><th>{% trans "Subject" %}</th><th>{% trans "Type" %}</th><th>{% trans "Activity" %}</th><th>{% trans "Exclude" %}</th></tr>
     </thead>
@@ -30,7 +30,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p><button type="submit">{% trans "Save scheduling scope" %}</button></p>
 </form>
 {% endblock %}

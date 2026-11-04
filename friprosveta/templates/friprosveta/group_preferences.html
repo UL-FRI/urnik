@@ -6,8 +6,10 @@
 {% block media %}
 {{activity_requirement_formset.media}}
 {{form.media}}
+{% include "friprosveta/_preference_styles.html" %}
 {% endblock %}
 {% block body %}
+<div class="preference-page">
 <h1>{% trans "Group time preferences" %}</h1>
 <h2>{{form.group}}</h2>
 <p>
@@ -18,14 +20,13 @@
 {%trans "Preferences saved." %}
 </p>
 {% endif %}
-<p>
 <form action="" method="POST">{% csrf_token %}
     {{form.timePreferences.owner}}
     {{form.timePreferences.preferenceset}}
-    <table class="time_preferences">
+    <div class="preference-grid"><table class="time_preferences">
         {{form.timePreferences.as_table}}
-    </table>
+    </table></div>
     <input type="submit" value={% trans "Submit" %} />
 </form>
-</p>
+</div>
 {% endblock %}

@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}URNIK - nastavitve - izbira značke{% endblock %}
+{% block media %}{% include "friprosveta/_preference_styles.html" %}{% endblock %}
 {% block body %}
+<div class="preference-page">
 <h1>Nastavitve po značkah (tagih)</h1>
-<p>
+<ul class="preference-list">
     {% for tag in object_list %}
-    <a href={% url "tag_time_preferences" tag_id=tag.id timetable_slug=timetable_slug %}>{{tag}}</a></br>
+    <li><a href="{% url 'tag_time_preferences' tag_id=tag.id timetable_slug=timetable_slug %}">{{tag}}</a></li>
     {% endfor %}
-</p>
+</ul>
+</div>
 {% endblock %}

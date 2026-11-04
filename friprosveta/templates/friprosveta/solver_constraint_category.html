@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Choose constraint category" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <style>
   .category-page { max-width: 58rem; }
   .category-page .category-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem; list-style: none; margin: 1.25rem 0; padding: 0; }

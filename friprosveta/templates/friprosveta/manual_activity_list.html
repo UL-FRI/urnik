@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Manual activities" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <style>
   .manual-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
   .manual-table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
@@ -13,20 +13,20 @@
 <p>Manual entries are applied when saved, including after timetable generation. A fixed weekday, time, and room places the activity immediately; entries without a fixed placement remain unallocated until a solver run. They are also reapplied after OR-Tools group preparation.</p>
 <p><a href="{% url "manual_activity_create" timetable_slug=timetable_slug %}">{% trans "Create manual activity" %}</a></p>
 {% if entries %}
-<table class="manual-table">
+<div class="solver-table-scroll"><table class="manual-table">
   <thead><tr><th>{% trans "Activity" %}</th><th>{% trans "Teachers" %}</th><th>{% trans "Rooms" %}</th><th>{% trans "Fixed allocation" %}</th><th>{% trans "Status" %}</th><th>{% trans "Actions" %}</th></tr></thead>
   <tbody>
   {% for entry in entries %}
     <tr>
-      <td>{{ entry.subject.code }} {{ entry.subject.name }} ({{ entry.lecture_type.short_name }}, {{ entry.duration }}h)</td>
+      <td>{{ entry.name|default:entry.subject.name }} ({{ entry.subject.code }}, {{ entry.lecture_type.short_name }}, {{ entry.duration }}h; #{{ entry.pk }})</td>
       <td>{% for teacher in entry.teachers.all %}{{ teacher }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td>
       <td>{% for room in entry.required_rooms.all %}{{ room.short_name }}{% if not forloop.last %}, {% endif %}{% empty %}{% trans "Resource matched" %}{% endfor %}</td>
       <td>{% if entry.fixed_room %}{{ entry.get_fixed_day_display }} {{ entry.fixed_start }}, {{ entry.fixed_room.short_name }}{% else %}-{% endif %}</td>
       <td>{% if entry.enabled %}{% trans "Active" %}{% else %}{% trans "Disabled" %}{% endif %}</td>
-      <td class="manual-actions"><a href="{% url "manual_activity_edit" timetable_slug=timetable_slug pk=entry.pk %}">{% trans "Edit" %}</a><form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ entry.pk }}"><button type="submit">{% trans "Remove" %}</button></form></td>
+      <td class="manual-actions"><a href="{% url "manual_activity_edit" timetable_slug=timetable_slug pk=entry.pk %}">{% trans "Edit" %}</a><a href="{% url 'manual_activity_create' timetable_slug=timetable_slug %}?copy={{ entry.pk }}">{% trans "Duplicate" %}</a><form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ entry.pk }}"><button type="submit">{% trans "Remove" %}</button></form></td>
     </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% else %}<p>{% trans "No manual activities are configured." %}</p>{% endif %}
 {% endblock %}

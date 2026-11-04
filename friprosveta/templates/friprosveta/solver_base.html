@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% load static %}
+{% block media %}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{% static 'css/solver_setup.css' %}">
+{% block solver_media %}{% endblock %}
+{% endblock %}
+{% block body %}<div class="solver-page">{% block solver_body %}{% endblock %}</div>{% endblock %}

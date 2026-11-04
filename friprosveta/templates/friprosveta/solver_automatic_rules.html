@@ -1,13 +1,13 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "Automatic solver rules" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <h1>{% trans "Automatic rules and weights" %}: {{ timetable.name }}</h1>
 <p><a href="{% url "solver_dashboard" timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
 <p>{% trans "Hard rules cannot be relaxed here. Soft-rule weights are objective points: higher values make that rule more important relative to the other soft rules; 0 disables it." %}</p>
 
 <h2>{% trans "Built-in hard constraints" %}</h2>
-<table>
+<div class="solver-table-scroll"><table>
   <thead><tr><th>{% trans "Rule" %}</th><th>{% trans "Effect" %}</th><th>{% trans "Configuration" %}</th></tr></thead>
   <tbody>
     <tr><td>{% trans "One placement" %}</td><td>{% trans "Every scheduled realization receives exactly one valid weekday, time, and room." %}</td><td>{% trans "Automatic" %}</td></tr>
@@ -18,20 +18,20 @@
     <tr><td>{% trans "Workload and movement limits" %}</td><td>{% trans "Configured daily/weekly hours, days, span, building changes, and change gaps are hard limits." %}</td><td>{% trans "Preferences and custom constraints" %}</td></tr>
     <tr><td>{% trans "Special scheduling rules" %}</td><td>{% trans "LV/AV sibling separation, study modules, and optional cross-section exclusion are enforced when configured." %}</td><td>{% trans "Activity data, modules, and run options" %}</td></tr>
   </tbody>
-</table>
+</table></div>
 
 <h2>{% trans "Automatic soft-rule weights" %}</h2>
 <form method="post">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <table>
+  <div class="solver-table-scroll"><table>
     <thead><tr><th>{% trans "Rule" %}</th><th>{% trans "Weight" %}</th><th>{% trans "Effect" %}</th></tr></thead>
     <tbody>
       {% for field in form %}
       <tr><td>{{ field.label_tag }}</td><td>{{ field.errors }}{{ field }}</td><td>{{ field.help_text }}</td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p><button type="submit">{% trans "Save weights" %}</button></p>
 </form>
 

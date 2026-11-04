@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block title %}URNIK - nastavitve - izbira učitelja{% endblock %}
+{% block media %}{% include "friprosveta/_preference_styles.html" %}{% endblock %}
 {% block body %}
+<div class="preference-page">
 <h1>Nastavitve ostalih učiteljev - urniki</h1>
-<p>
+<p>{% trans "Time totals are summed across each teacher's activity grids." %}</p>
+<div class="preference-grid">
 <table>
     <tr>
          <th>Učitelj</th>
@@ -21,5 +25,6 @@
     </tr>
     {% endfor %}
 </table>
-</p>
+</div>
+</div>
 {% endblock %}

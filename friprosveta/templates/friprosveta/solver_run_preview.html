@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% if is_repair %}{% trans "Repair selected realizations" %}{% else %}{% trans "Generate entire timetable" %}{% endif %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <h1>{% if is_repair %}{% trans "Repair selected realizations" %}{% else %}{% trans "Generate entire timetable" %}{% endif %}: {{ timetable.name }}</h1>
 <p><a href="{% url "solver_dashboard" timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
 

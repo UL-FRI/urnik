@@ -1,0 +1,180 @@
+/* Settings use the same understated Urnik palette and controls as trading. */
+.preference-page {
+    color: #4d4d4d;
+    font: 13px/1.5 Arial, Helvetica, sans-serif;
+}
+.preference-page h1, .preference-page h2, .preference-page h3,
+.preference-page h4 {
+    color: #2b4f89;
+    font-family: Georgia, Times, serif;
+    font-weight: normal;
+    letter-spacing: normal;
+    text-transform: none;
+}
+.preference-page h1 { font-size: 2.1em; margin: 5px 0 18px; }
+.preference-page h2 { font-size: 1.5em; margin: 20px 0 10px; }
+.preference-page h3 { font-size: 1.15em; margin: 12px 0 8px; }
+.preference-page a { color: #ac0e02; text-decoration: none; }
+.preference-page a:hover { text-decoration: underline; }
+.preference-page p { margin: 0 0 12px; }
+.preference-page .preference-list { margin: 12px 0 24px; padding: 0; list-style: none; }
+.preference-page .preference-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid #ddd;
+}
+.preference-page .preference-list li:first-child { border-top: 1px solid #ccc; }
+.preference-page .preference-grid { max-width: 100%; overflow-x: auto; margin: 12px 0 20px; }
+.preference-page table { border-collapse: collapse; max-width: 100%; margin: 12px 0 20px; }
+.preference-page table th, .preference-page table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+    vertical-align: top;
+}
+.preference-page table th { color: #2b4f89; font-weight: bold; }
+.preference-page table.time_preferences {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 1px solid #ccc;
+    border-collapse: collapse;
+    border-radius: 0;
+    border-spacing: 0;
+    background: #fff;
+    box-shadow: none;
+    overflow: visible;
+}
+.preference-page table.time_preferences th,
+.preference-page table.time_preferences tr:first-child th,
+.preference-page table.time_preferences tr:first-child th:first-child {
+    padding: 8px;
+    border: 1px solid #ccc;
+    background: #f1f1f1;
+    color: #2b4f89;
+    font: bold 13px/1.4 Arial, Helvetica, sans-serif;
+    text-align: center;
+}
+.preference-page table.time_preferences tr th:first-child,
+.preference-page table.time_preferences tr td:first-child {
+    padding: 8px;
+    background: #f1f1f1;
+    color: #4d4d4d;
+    text-align: left;
+}
+.preference-page table.time_preferences td {
+    width: auto;
+    min-width: 74px;
+    height: 38px;
+    padding: 7px;
+    border: 1px solid #ddd;
+    border-radius: 0;
+    text-align: center;
+    transform: none;
+    transition: none;
+}
+.preference-page table.time_preferences td:hover {
+    box-shadow: inset 0 0 0 2px #2b4f89;
+    transform: none;
+}
+.preference-page table.time_preferences td[bgcolor="#FFFFFF"] { background-color: #fff !important; }
+.preference-page table.time_preferences td[bgcolor="#FFFF00"] { background-color: #fff3cd !important; border-color: #d9b453 !important; }
+.preference-page table.time_preferences td[bgcolor="#FF0000"] { background-color: #f8d7da !important; border-color: #bc6565 !important; }
+.preference-page table.time_preferences td[bgcolor="#00FF00"] { background-color: #d9eddf !important; border-color: #84b692 !important; }
+.preference-page input[type="text"], .preference-page input[type="number"],
+.preference-page select, .preference-page textarea,
+.preference-page table.time_preferences input[type="text"],
+.preference-page table.time_preferences select {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 5px 7px;
+    border: 1px solid #aaa;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+    color: #333;
+    font: inherit;
+}
+.preference-page input[type="submit"], .preference-page button {
+    width: auto;
+    margin: 10px 0;
+    padding: 5px 11px;
+    border: 1px solid #b7b7b7;
+    border-radius: 0;
+    background: #efefef;
+    box-shadow: none;
+    color: #ac0e02;
+    font: inherit;
+    cursor: pointer;
+}
+.preference-page input[type="submit"]:hover, .preference-page button:hover {
+    background: #e2e2e2;
+    border-color: #999;
+    text-decoration: underline;
+}
+.preference-page :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid #2b4f89;
+    outline-offset: 2px;
+}
+.preference-page :is(.instructions-card, .comments-section, .own_activity,
+                     .others_activity, .cycle-preference, .lecture-split-preference) {
+    max-width: none;
+    margin: 12px 0 18px;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid #ccc;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.preference-page .instructions-title, .preference-page .comments-section h2 {
+    color: #2b4f89;
+    font: normal 1.5em Georgia, Times, serif;
+    border: 0;
+}
+.preference-page .own_activity {
+    border-top: 2px solid #9ca9ba;
+    margin-top: 24px;
+    padding-top: 20px;
+}
+.preference-page .color-legend { gap: 8px; margin: 12px 0; }
+.preference-page .legend-item, .preference-page .legend-item:hover,
+.preference-page .legend-item.red, .preference-page .legend-item.yellow,
+.preference-page .legend-item.green {
+    padding: 7px 10px;
+    border: 1px solid #ddd;
+    border-radius: 0;
+    background: #f7f7f7;
+    box-shadow: none;
+    transform: none;
+}
+.preference-page .legend-item.red { border-left: 3px solid #ac0e02; }
+.preference-page .legend-item.yellow { border-left: 3px solid #bc902a; }
+.preference-page .legend-item.green { border-left: 3px solid #4a7955; }
+.preference-page .legend-title, .preference-page .legend-description,
+.preference-page .cycle-preference label, .preference-page .lecture-split-preference label {
+    color: #4d4d4d;
+    font-size: 1em;
+}
+.preference-page .legend-description strong,
+.preference-page .legend-item.red .legend-description strong { background: none; padding: 0; }
+.preference-page .info-box, .preference-page .warning-note, .preference-page #postConfirmation {
+    margin: 10px 0;
+    padding: 8px 10px;
+    border: 1px solid #ccc;
+    border-left: 3px solid #2b4f89;
+    border-radius: 0;
+    background: #f7f7f7;
+    color: #4d4d4d;
+}
+.preference-page .warning-note { border-left-color: #ac0e02; }
+.preference-page .comments-section table { width: 100%; }
+.preference-page .comments-section table th,
+.preference-page .comments-section table td { display: block; width: auto; padding-left: 0; padding-right: 0; }
+.preference-page .comments-section table th { border-bottom: 0; padding-bottom: 0; }
+.preference-page .comments-section textarea { width: 100%; min-height: 100px; }
+.preference-page .cycle-preference input[type="number"],
+.preference-page .lecture-split-preference select { border: 1px solid #aaa; border-radius: 0; }
+@media (max-width: 800px) {
+    .preference-page .color-legend { grid-template-columns: 1fr; }
+    .preference-page table.time_preferences { min-width: 600px; }
+}

@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+{% extends "friprosveta/solver_base.html" %}
 {% load i18n %}
 {% block title %}{% trans "TIMETABLE" %} - {% trans "Prepare OR-Tools groups" %}{% endblock %}
-{% block body %}
+{% block solver_body %}
 <h1>{% trans "Prepare OR-Tools groups" %}: {{ timetable.name }}</h1>
 <p><a href="{% url "solver_dashboard" timetable_slug=timetable_slug %}">{% trans "Back to solver dashboard" %}</a></p>
 
