@@ -12,7 +12,7 @@ from friprosveta.test_late_group_preparation import LateGroupPreparationFixtures
 
 class CycleSlovenianTests(CycleReconciliationFixtures, TestCase):
     def test_dashboard_and_course_form_are_translated(self):
-        client = Client()
+        client = Client(HTTP_ACCEPT_LANGUAGE='sl')
         client.force_login(self.user)
         with override('sl'):
             response = client.get(reverse('cycle_dashboard', kwargs={'timetable_slug': self.timetable.slug}))
@@ -28,12 +28,13 @@ class CycleSlovenianTests(CycleReconciliationFixtures, TestCase):
             }))
             self.assertContains(response, 'Obračunski deleži')
             self.assertContains(response, 'Razporedi obstoječi cikel')
-            self.assertContains(response, 'Izberite razpoložljiv dan')
+            self.assertContains(response, 'Vsi dnevi')
+            self.assertContains(response, 'id="cycle-slot-list"')
             self.assertContains(response, 'Primernost prostora in opreme presodite sami.')
             self.assertNotContains(response, 'Choose a teaching type and teacher')
 
     def test_availability_errors_are_translated(self):
-        client = Client()
+        client = Client(HTTP_ACCEPT_LANGUAGE='sl')
         client.force_login(self.user)
         with override('sl'):
             self.refresh([(self.teacher, 1, 1)])

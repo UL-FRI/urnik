@@ -1366,3 +1366,538 @@ msgstr "Obstoječi termini so ohranjeni. Nove oziroma pripravljene skupine vaj j
 #, python-brace-format
 msgid "Lecture parent group {}: add students {}; size {}."
 msgstr "Nadrejena skupina predavanj {}: dodaj študente {}; velikost {}."
+
+msgid "group contains PAD students who do not attend exercises"
+msgstr "skupina vsebuje študente PAD, ki se ne udeležujejo vaj"
+
+msgid "Clash-free placement would introduce student clashes; no groups were changed."
+msgstr "Razporejanje brez prekrivanj bi povzročilo prekrivanja urnikov študentov; skupine niso bile spremenjene."
+
+#, python-brace-format
+msgid "Unplaced PAD exercise groups excluded from assignment: {}."
+msgstr "Nerazporejene skupine vaj PAD, izključene iz dodelitve: {}."
+
+msgid "PAD exercise attendance requires manual review before retiring this cycle."
+msgstr "Pred umikom te izvedbe je potreben ročni pregled dodelitev študentov PAD k vajam."
+
+msgid "Allow new student clashes when retiring this cycle"
+msgstr "Dovoli nova prekrivanja urnikov študentov pri umiku te izvedbe"
+
+msgid "Course managers and staff only. Preview will list each new clash before you confirm."
+msgstr "Samo skrbniki predmeta in osebje. Predogled bo pred potrditvijo prikazal vsako novo prekrivanje."
+
+msgid "Clash override is available only for retiring a cycle."
+msgstr "Dovoljenje za prekrivanja je na voljo samo pri umiku izvedbe."
+
+msgid "Confirm that you accept the listed student clashes before applying."
+msgstr "Pred uveljavitvijo potrdite, da sprejemate navedena prekrivanja študentov."
+
+msgid "Retirement clash override"
+msgstr "Dovoljenje za prekrivanja pri umiku"
+
+msgid "This retirement preview permits new student clashes."
+msgstr "Ta predogled umika dopušča nova prekrivanja urnikov študentov."
+
+msgid "One new conflicting pair is listed below."
+msgid_plural "%(count)s new conflicting pairs are listed below."
+msgstr[0] "Spodaj je naveden en nov par prekrivajočih se terminov."
+msgstr[1] "Spodaj sta navedena %(count)s nova para prekrivajočih se terminov."
+msgstr[2] "Spodaj so navedeni %(count)s novi pari prekrivajočih se terminov."
+msgstr[3] "Spodaj je navedenih %(count)s novih parov prekrivajočih se terminov."
+
+msgid "New clashes caused by this retirement"
+msgstr "Nova prekrivanja zaradi tega umika"
+
+msgid "First class"
+msgstr "Prvi termin"
+
+msgid "Second class"
+msgstr "Drugi termin"
+
+msgid "Overlap minutes"
+msgstr "Minute prekrivanja"
+
+msgid "already affected by another clash"
+msgstr "študent ima že drugo prekrivanje"
+
+msgid "I accept the new student clashes listed above."
+msgstr "Sprejemam zgoraj navedena nova prekrivanja urnikov študentov."
+
+#, python-brace-format
+msgid "An explicitly assigned student has no eligible destination (student record #{}). "
+msgstr "Izrecno dodeljeni študent nima ustrezne ciljne izvedbe (zapis študenta št. {}). "
+
+#, python-brace-format
+msgid "Group #{} has no eligible destination. "
+msgstr "Skupina št. {} nima ustrezne ciljne izvedbe. "
+
+msgid "Check clashes, capacity and availability."
+msgstr "Preverite prekrivanja, zmogljivost in razpoložljivost."
+
+msgid "Automatically find and preview a cycle"
+msgstr "Samodejno poišči termin in predogled izvedbe"
+
+msgid "Automatic placement tries an existing unscheduled cycle first, then creates one only if Studis authorizes it. Preview and apply one cycle at a time; repeat for further missing cycles."
+msgstr "Samodejna razporeditev najprej poskusi z obstoječo nerazporejeno izvedbo, novo pa ustvari le, če jo dovoljuje Studis. Predoglejte in uveljavite eno izvedbo naenkrat ter ponovite za preostale manjkajoče izvedbe."
+
+msgid "Choose add or schedule to automatically place an exercise cycle."
+msgstr "Za samodejno razporeditev vaj izberite dodajanje ali razporeditev obstoječe izvedbe."
+
+msgid "No safe placement was found for an authorized exercise cycle with students. Review available rooms, teaching teams and group constraints."
+msgstr "Za dovoljeno izvedbo vaj s študenti ni bilo mogoče najti varnega termina. Preverite učilnice, izvajalce in omejitve skupin."
+
+msgid "Existing exercise cycles have surplus teaching assignments. Transfer or retire them before automatically creating another cycle."
+msgstr "Obstoječe izvedbe vaj imajo presežne dodelitve izvajalcev. Pred samodejnim ustvarjanjem nove izvedbe jih prenesite ali umaknite."
+
+msgid "Existing exercise cycles already cover this course's Studis entitlement. Reconcile their teaching teams instead of creating another cycle."
+msgstr "Obstoječe izvedbe vaj že pokrivajo najavljene cikle predmeta v Studisu. Uskladite njihove izvajalce, namesto da ustvarite novo izvedbo."
+
+msgid "Several exercise activities share this Studis teaching type; an operator must choose the cycle manually."
+msgstr "Več dejavnosti vaj deli isto vrsto izvajanja iz Studisa; izvajanje mora ročno izbrati skrbnik urnika."
+
+msgid "This cycle still has PAD exercise attendance. Run reconcile_pad_exercises and review explicit PAD follows before changing the cycle."
+msgstr "Ta izvedba še vključuje udeležbo študentov PAD pri vajah. Pred spremembo zaženite reconcile_pad_exercises in preglejte izrecne dodelitve PAD."
+
+msgid "Select an available allocation below. Filter by day or room to narrow the list."
+msgstr "Spodaj izberite razpoložljiv termin. Seznam lahko zožite s filtrom po dnevu ali učilnici."
+
+msgid "The previous placement is no longer available. Choose another slot."
+msgstr "Prejšnji termin ni več na voljo. Izberite drug termin."
+
+msgid "Available allocations"
+msgstr "Razpoložljivi termini"
+
+msgid "Cycle overview"
+msgstr "Pregled ciklov"
+
+msgid "Cycles to add"
+msgstr "Cikli za dodajanje"
+
+msgid "Cycles to remove"
+msgstr "Cikli za odstranitev"
+
+msgid "Studis scheduling cycles compared with recorded cycles, including those not yet placed. Totals are calculated per course and teaching type."
+msgstr "Primerjava ciklov za razporejanje po Studisu z evidentiranimi cikli, vključno s še nerazporejenimi. Skupni števili sta izračunani po predmetu in vrsti izvajanja."
+
+msgid "Courses with incomplete totals"
+msgstr "Predmeti z nepopolnim seštevkom"
+
+msgid "Activity {}, group {}{}: {}."
+msgstr "Dejavnost {}, skupina {}{}: {}."
+
+msgid "Explicitly accept reported new clash pairs, including for students who already have other clashes."
+msgstr "Izrecno sprejmi navedene nove pare prekrivanj, tudi za študente, ki že imajo druga prekrivanja."
+
+msgid "New student clashes require explicit --accept-clashes."
+msgstr "Za nova prekrivanja urnikov študentov je potrebna izrecna možnost --accept-clashes."
+
+msgid "Only add clash-free assignments (the default)."
+msgstr "Dodeli samo brez novih prekrivanj (privzeto)."
+
+msgid "Unconfirmed student clash pairs introduced; rolled back."
+msgstr "Nastala so nepotrjena nova prekrivanja urnikov študentov; spremembe so bile razveljavljene."
+
+msgid "Unexpected student clash pairs during assignment; rolled back."
+msgstr "Pri dodeljevanju so nastala nepričakovana prekrivanja urnikov študentov; spremembe so bile razveljavljene."
+
+msgid "existing exercise lineage does not match current enrollment"
+msgstr "obstoječa hierarhija skupine za vaje se ne ujema s trenutnim vpisom"
+
+msgid "multiple existing exercise lineages require review"
+msgstr "več obstoječih hierarhij skupin za vaje zahteva pregled"
+
+msgid "After refreshing Studis, preview all steps together, including lecture coverage, missing authorized cycles, exercise completion and clash reduction. Later steps see earlier simulated changes. PAD lecture overlaps are allowed so students can choose which classes to attend; other assignments introduce no new clashes."
+msgstr "Po osvežitvi Studisa skupaj predoglejte vse korake: dodelitve k predavanjem, manjkajoče dovoljene cikle, dopolnitev vaj in zmanjšanje prekrivanj. Poznejši koraki upoštevajo predhodno simulirane spremembe. Prekrivanja predavanj PAD so dovoljena, da lahko študenti sami izberejo, česa se bodo udeležili; druge dodelitve ne uvajajo novih prekrivanj."
+
+msgid "Link PAD groups to lectures even when they overlap or conflict with group availability, and remove their exercise links. Complete missing student memberships in the next step."
+msgstr "Povežite skupine PAD s predavanji tudi ob prekrivanju ali nerazpoložljivosti skupine in odstranite njihove povezave z vajami. V naslednjem koraku dopolnite manjkajoča članstva študentov."
+
+msgid "Add enrolled students, including PAD students, to their existing lecture groups. Lecture capacity does not block enrollment. PAD lectures are also added despite overlaps or group unavailability; preview reports the overlaps."
+msgstr "Dodajte vpisane študente, vključno s študenti PAD, v njihove obstoječe skupine za predavanja. Kapaciteta predavanja ne preprečuje dodelitve. Predavanja PAD se dodajo tudi ob prekrivanju ali nerazpoložljivosti skupine; predogled izpiše prekrivanja."
+
+msgid "Reconcile PAD links and complete lecture memberships first. Then prepare exercise groups, place authorized cycles, balance attendance, retire safe surplus cycles and reduce clashes."
+msgstr "Najprej uskladite povezave PAD in dopolnite članstva pri predavanjih. Nato pripravite skupine vaj, razporedite dovoljene cikle, uravnotežite udeležbo, varno umaknite presežne cikle in zmanjšajte prekrivanja."
+
+msgid "After refreshing Studis, preview all steps together, including lecture coverage, cycle placement and retirement, exercise completion and clash reduction. Later steps see earlier simulated changes. PAD lecture overlaps and explicitly approved exercise/tutoring overlaps are allowed; other assignments introduce no new clashes."
+msgstr "Po osvežitvi Studisa skupaj predoglejte vse korake: dodelitve k predavanjem, razporejanje in umikanje ciklov, dopolnitev vaj in zmanjšanje prekrivanj. Poznejši koraki upoštevajo predhodno simulirane spremembe. Prekrivanja predavanj PAD in izrecno dovoljena prekrivanja vaj s tutorstvom so dovoljena; druge dodelitve ne uvajajo novih prekrivanj."
+
+msgid "Retire surplus cycles"
+msgstr "Umakni presežne cikle"
+
+msgid "Compare safe Studis surplus removals by student clashes, long days, daily spans and attendance moves. Students retain exercise coverage within capacity and availability limits. Remaining allocations keep their times and rooms; manual activities and referenced history are protected."
+msgstr "Primerjajte varne umike presežnih ciklov po Studisu glede na prekrivanja študentov, dolge dneve, dnevne razpone in premike udeležbe. Študenti ohranijo vaje v okviru zmogljivosti in razpoložljivosti. Preostali termini ohranijo ure in učilnice; ročne dejavnosti in povezana zgodovina so zaščiteni."
+
+msgid "Retirement would remove attendance outside the selected cycle."
+msgstr "Umik bi odstranil udeležbo zunaj izbranega cikla."
+
+msgid "Retirement would leave a student without this exercise activity."
+msgstr "Študent bi po umiku ostal brez te dejavnosti vaj."
+
+msgid "Manual activities are not retired automatically."
+msgstr "Ročne dejavnosti se ne umikajo samodejno."
+
+msgid "Studis does not identify a surplus scheduling cycle for this course/type."
+msgstr "Studis za ta predmet in vrsto izvajanja ne določa presežnega cikla za razporejanje."
+
+msgid "Retirement would reduce required on-site teaching coverage."
+msgstr "Umik bi zmanjšal zahtevano pokritost izvajanja v živo."
+
+msgid "Reconcile unenrolled explicit followers before retiring this cycle."
+msgstr "Pred umikom tega cikla uskladite izrecne dodelitve študentov brez ustreznega vpisa."
+
+msgid "Inherited custom group rules need review before automatic retirement."
+msgstr "Pred samodejnim umikom je treba pregledati podedovana posebna pravila skupin."
+
+msgid "Retirement would collapse existing duplicate exercise attendance; review it individually."
+msgstr "Umik bi združil obstoječo večkratno udeležbo pri vajah; primer preglejte posamično."
+
+msgid "Multiple allocations require individual retirement review."
+msgstr "Pri več terminih istega cikla je potreben posamičen pregled umika."
+msgid "Trade history preserved with retirement"
+msgstr "Zgodovina menjav, ohranjena ob ukinitvi"
+
+msgid "Students are redistributed individually across the surviving exercise cycles."
+msgstr "Študenti se posamično prerazporedijo med preostale izvedbe vaj."
+
+#: templates/friprosveta/studis_workflow_preview.html
+msgid "Create teacher-assigned realizations from imported najave, using the announced cycle counts and instruction styles. Existing realizations and manual activities are skipped."
+msgstr "Ustvarite izvedbe z dodeljenimi izvajalci iz uvoženih najav glede na najavljeno število ciklov in načine izvajanja. Dejavnosti z obstoječimi izvedbami in ročne dejavnosti se preskočijo."
+
+#: templates/friprosveta/studis_workflow_preview.html
+msgid "Student groups are assigned separately: after importing students, run Prepare groups, then Fill groups."
+msgstr "Skupine študentov se dodelijo posebej: po uvozu študentov zaženite Pripravi skupine in nato Napolni skupine."
+
+msgid "Activity time preferences"
+msgstr "Časovne preference dejavnosti"
+
+msgid "Activity time preferences and group availability"
+msgstr "Časovne preference dejavnosti in razpoložljivost skupin"
+
+msgid "Activity time preferences saved."
+msgstr "Časovne preference dejavnosti so shranjene."
+
+msgid "Back to teacher settings"
+msgstr "Nazaj na nastavitve izvajalca"
+
+msgid "hours"
+msgstr "ur"
+
+msgid "No activity preference"
+msgstr "Brez posebne preference"
+
+msgid "Prefer to avoid"
+msgstr "Raje ne bi izvajal"
+
+msgid "Unavailable for this activity"
+msgstr "Za to dejavnost nisem na voljo"
+
+msgid "Prefer this time"
+msgstr "Želim izvajati v tem terminu"
+
+#, python-format
+msgid "Choose at most %(limit)s hours of '%(level)s' per activity."
+msgstr "Za posamezno dejavnost označite največ %(limit)s ur z izbiro '%(level)s'."
+
+msgid "These choices apply only to the realizations of this activity that you teach. Global hard unavailability still applies. Each cell represents an occupied teaching hour, not just a start time."
+msgstr "Izbire veljajo samo za izvedbe te dejavnosti, pri katerih sodelujete. Splošne omejitve nerazpoložljivosti še vedno veljajo. Vsako polje pomeni uro izvajanja, ne zgolj začetka izvedbe."
+
+msgid "Green: prefer this time (soft preference)."
+msgstr "Zelena: želim izvajati v tem terminu (želja)."
+
+msgid "Yellow: prefer to avoid this time (soft avoidance)."
+msgstr "Rumena: v tem terminu raje ne bi izvajal (izogibanje, ne prepoved)."
+
+msgid "Red: unavailable for this activity (hard restriction)."
+msgstr "Rdeča: za to dejavnost nisem na voljo (trda omejitev)."
+
+msgid "Hatching: attending groups are unavailable. Expand the cell's group details for the affected groups and source."
+msgstr "Šrafura: skupine udeležencev niso na voljo. Odprite podrobnosti v polju za seznam skupin in izvor omejitve."
+
+msgid "Group availability reference"
+msgstr "Pregled razpoložljivosti skupin"
+
+msgid "Provisional reference: based on the activity's planned groups; your realization groups have not been assigned yet."
+msgstr "Začasen prikaz temelji na načrtovanih skupinah dejavnosti; skupine vaših izvedb še niso dodeljene."
+
+msgid "Based on the groups assigned to your realizations of this activity."
+msgstr "Prikaz temelji na skupinah, dodeljenih vašim izvedbam te dejavnosti."
+
+msgid "Some of your realizations still have no groups. The reference is incomplete."
+msgstr "Nekatere vaše izvedbe še nimajo skupin. Prikaz razpoložljivosti je nepopoln."
+
+msgid "Groups are not assigned yet. Group unavailability cannot be shown until groups are linked to this activity or its realizations."
+msgstr "Skupine še niso dodeljene. Njihove nerazpoložljivosti ni mogoče prikazati, dokler niso povezane s to dejavnostjo ali njenimi izvedbami."
+
+msgid "The reference includes parent-group and tag restrictions, respected timetables and other scheduled classes in this timetable. Current allocations may move during generation. A marked slot may affect only some groups; the details identify which. Unmarked slots do not guarantee a free room or a clash-free timetable."
+msgstr "Prikaz vključuje omejitve nadrejenih skupin in oznak, upoštevane urnike ter druge že razporejene dejavnosti v tem urniku. Ob izdelavi urnika se obstoječi termini lahko premaknejo. Označen termin lahko zadeva le nekatere skupine, ki so navedene v podrobnostih. Neoznačeni termini ne zagotavljajo proste učilnice ali urnika brez prekrivanj."
+
+msgid "Per activity: at most 5 yellow hours and 15 green hours."
+msgstr "Za posamezno dejavnost: največ 5 rumenih in 15 zelenih ur."
+
+msgid "Weekly activity time preferences"
+msgstr "Tedenske časovne preference dejavnosti"
+
+msgid "Global unavailability"
+msgstr "Splošna nerazpoložljivost"
+
+msgid "Groups unavailable"
+msgstr "Skupine niso na voljo"
+
+msgid "Save activity time preferences"
+msgstr "Shrani časovne preference dejavnosti"
+
+#, python-format
+msgid "Group: %(group)s"
+msgstr "Skupina: %(group)s"
+
+#, python-format
+msgid "Tag: %(tag)s"
+msgstr "Oznaka: %(tag)s"
+
+#, python-format
+msgid "Timetable: %(timetable)s / %(activity)s"
+msgstr "Urnik: %(timetable)s / %(activity)s"
+
+msgid "A teacher is unavailable for this activity at the requested time."
+msgstr "Izvajalec v želenem terminu za to dejavnost ni na voljo."
+
+msgid "Choose an activity"
+msgstr "Izberite dejavnost"
+
+msgid "Show activity times and groups"
+msgstr "Prikaži termine in skupine dejavnosti"
+
+msgid "No activity time editor is available for this teacher in this timetable. Activities must be assigned to the teacher before their preferences can be entered."
+msgstr "Za tega izvajalca v tem urniku ni na voljo urejevalnika časovnih preferenc dejavnosti. Pred vnosom preferenc je treba dejavnosti dodeliti izvajalcu."
+
+msgid "Global time preferences (all activities)"
+msgstr "Splošne časovne preference (vse dejavnosti)"
+
+msgid "Set your time choices in each activity's grid. Click a cell to change its colour. Each activity is saved separately."
+msgstr "Časovne preference vnesite v mrežo posamezne dejavnosti. S klikom na polje spremenite njegovo barvo. Vsaka dejavnost se shrani posebej."
+
+msgid "Purple hatching: group time preferences make some or all attending groups unavailable. Expand the details to see which groups."
+msgstr "Vijolična šrafura: zaradi časovnih omejitev nekatere ali vse skupine niso na voljo. V podrobnostih je navedeno, katere skupine so to."
+
+msgid "The overlay uses group time preferences, including inherited parent-group and tag restrictions. It is not based on timetable allocations. Details distinguish the affected groups; unmarked cells do not guarantee a free room."
+msgstr "Prekrivni prikaz temelji na časovnih preferencah skupin, vključno s podedovanimi omejitvami nadrejenih skupin in oznak. Ne temelji na razporejenih terminih. V podrobnostih so navedene zadevne skupine; neoznačena polja ne zagotavljajo proste učilnice."
+
+msgid "Open activity time preferences separately"
+msgstr "Odpri časovne preference dejavnosti posebej"
+
+msgid "Activity requirements"
+msgstr "Zahteve dejavnosti"
+
+msgid "Save activity requirements"
+msgstr "Shrani zahteve dejavnosti"
+
+msgid "Activity requirements saved."
+msgstr "Zahteve dejavnosti so shranjene."
+
+msgid "Save teacher comments"
+msgstr "Shrani pripombe izvajalca"
+
+msgid "Teacher comments saved."
+msgstr "Pripombe izvajalca so shranjene."
+
+msgid "No activities are assigned to this teacher in this timetable."
+msgstr "Temu izvajalcu v tem urniku ni dodeljena nobena dejavnost."
+
+msgid "Time totals are summed across each teacher's activity grids."
+msgstr "Seštevki časovnih preferenc zajemajo mreže vseh dejavnosti posameznega izvajalca."
+
+#, python-format
+msgid "Enter an on-site cycle count between %(min)s and %(max)s."
+msgstr "Vnesite število ciklov na lokaciji med %(min)s in %(max)s."
+
+msgid "Use at most three decimal places for the cycle count."
+msgstr "Število ciklov lahko vsebuje največ tri decimalna mesta."
+
+#, python-format
+msgid "Choose at least one option in '%(group)s'."
+msgstr "V skupini '%(group)s' izberite vsaj eno možnost."
+
+#, python-format
+msgid "Choose exactly one option in '%(group)s'."
+msgstr "V skupini '%(group)s' izberite natanko eno možnost."
+
+#, python-format
+msgid "'%(first)s' cannot be combined with '%(second)s'."
+msgstr "Možnosti '%(first)s' in '%(second)s' ni mogoče izbrati skupaj."
+
+#, python-format
+msgid "No available classroom supports this resource combination: %(resources)s."
+msgstr "Nobena razpoložljiva učilnica ne podpira te kombinacije zahtev: %(resources)s."
+
+msgid "Unselect the conflicting option first to choose this resource."
+msgstr "Za izbiro te možnosti najprej odstranite nasprotujočo izbiro."
+
+msgid "Choose exactly one"
+msgstr "Izberite natanko eno"
+
+msgid "Choose at least one"
+msgstr "Izberite vsaj eno"
+
+msgid "Clear selection"
+msgstr "Počisti izbiro"
+
+msgid "At most 5 yellow hours per activity. Clear another yellow cell first."
+msgstr "Za posamezno dejavnost je dovoljenih največ 5 rumenih ur. Najprej počistite drugo rumeno polje."
+
+msgid "At most 15 green hours per activity. Clear another green cell first."
+msgstr "Za posamezno dejavnost je dovoljenih največ 15 zelenih ur. Najprej počistite drugo zeleno polje."
+
+msgid "Shift-click a cell, or focus it and press Delete, to clear its preference."
+msgstr "Za izbris preference kliknite polje s pritisnjeno tipko Shift ali ga izberite in pritisnite Delete."
+
+msgid "For lectures, slots where any attending group is unavailable cannot be marked as teacher preferences."
+msgstr "Pri predavanjih terminov, ko katera od skupin ni na voljo, ni mogoče označiti kot preference izvajalca."
+
+msgid "How many cycles would you like to teach online?"
+msgstr "Koliko ciklov želite izvajati na daljavo?"
+
+#, python-format
+msgid "You have %(total)s cycles. You can teach at most %(maximum)s online."
+msgstr "Skupno število vaših ciklov: %(total)s. Na daljavo jih lahko izvajate največ %(maximum)s."
+
+#, python-format
+msgid "Enter an online cycle count between %(min)s and %(max)s."
+msgstr "Vnesite število ciklov na daljavo med %(min)s in %(max)s."
+
+#, python-format
+msgid "You can teach at most %(maximum)s cycles online."
+msgstr "Na daljavo lahko izvajate največ %(maximum)s ciklov."
+
+#, python-format
+msgid "You have %(total)s cycle. You can teach at most %(maximum)s online."
+msgid_plural "You have %(total)s cycles. You can teach at most %(maximum)s online."
+msgstr[0] "Imate %(total)s cikel. Največ na daljavo: %(maximum)s."
+msgstr[1] "Imate %(total)s cikla. Največ na daljavo: %(maximum)s."
+msgstr[2] "Imate %(total)s cikle. Največ na daljavo: %(maximum)s."
+msgstr[3] "Imate %(total)s ciklov. Največ na daljavo: %(maximum)s."
+
+msgid "Enter a whole number of online cycles."
+msgstr "Vnesite celo število ciklov na daljavo."
+
+msgid "Lectures are always taught on site."
+msgstr "Predavanja se vedno izvajajo na lokaciji."
+
+msgid "Only exercise activities can be taught online."
+msgstr "Na daljavo se lahko izvajajo samo vaje."
+
+msgid "The online-cycle request exceeds the allowed maximum. Update it in Settings."
+msgstr "Želeno število ciklov na daljavo presega dovoljeno največje število. Popravite ga v nastavitvah."
+
+msgid "The whole online-cycle allowance is already used."
+msgstr "Dovoljeno število celih ciklov na daljavo je že porabljeno."
+
+msgid "The remaining cycle must be online; update the online choice or choose a virtual room."
+msgstr "Preostali cikel mora biti na daljavo; spremenite izbiro ciklov na daljavo ali izberite virtualno učilnico."
+
+msgid "Create the remaining cycles before assigning this many online sessions."
+msgstr "Pred razporeditvijo tolikšnega števila ciklov na daljavo ustvarite še preostale cikle."
+
+msgid "The teaching team's whole online-cycle requests are incompatible."
+msgstr "Želje izvajalske ekipe glede celih ciklov na daljavo niso združljive."
+
+msgid "The trade would exceed the whole online or physical cycle allowance."
+msgstr "Menjava bi presegla dovoljeno število celih ciklov na daljavo ali na lokaciji."
+
+msgid "Time preference colour"
+msgstr "Barva časovne preference"
+
+msgid "Cycle colours"
+msgstr "Kroži med barvami"
+
+msgid "Clear"
+msgstr "Počisti"
+
+msgid "Choose a colour to paint cells directly, or use Cycle colours for the original click sequence."
+msgstr "Za neposredno označevanje polj izberite barvo ali uporabite Kroži med barvami za prvotno zaporedje klikanja."
+
+msgid "Revalidate individual exercise redistribution."
+msgstr "Ponovno preverite posamično prerazporeditev udeležbe pri vajah."
+
+msgid "Online exercise delivery"
+msgstr "Izvedba vaj na daljavo"
+
+msgid "Online exercise cycles"
+msgstr "Cikli vaj na daljavo"
+
+msgid "Of %(total)s exercise cycles,"
+msgstr "Od %(total)s ciklov vaj se bo"
+
+msgid "will be delivered remotely in the online learning environment."
+msgstr "ciklov izvajalo na daljavo v spletnem učnem okolju."
+
+msgid "Maximum: %(maximum)s (N/4, rounded to nearest; halves up). N is taken from imported Studis announcements."
+msgstr "Največ: %(maximum)s (N/4, zaokroženo na najbližje celo število; polovice navzgor). N je prevzet iz uvoženih najav Studisa."
+
+msgid "Save course declaration"
+msgstr "Shrani izjavo za predmet"
+
+msgid "The course holder must select which cycles and assistants will teach online."
+msgstr "Nosilec mora izbrati cikle in asistente za izvedbo na daljavo."
+
+msgid "The selected cycles and assistants will teach online."
+msgstr "Izbrani cikli se bodo z navedenimi asistenti izvajali na daljavo."
+
+msgid "Declared by"
+msgstr "Izjavo je podal"
+
+msgid "Select online cycles and assistants"
+msgstr "Izberite cikle in asistente za izvedbo na daljavo"
+
+msgid "Select the cycles whose assigned assistants will teach online. Every other exercise cycle remains on site."
+msgstr "Izberite cikle, ki jih bodo dodeljeni asistenti izvajali na daljavo. Vsi drugi cikli vaj ostanejo na lokaciji."
+
+msgid "Save online cycle selection"
+msgstr "Shrani izbiro ciklov na daljavo"
+
+msgid "Select the cycles and assistants for online delivery"
+msgstr "Izberite cikle in asistente za izvedbo na daljavo"
+
+msgid "Select exactly %(count)s online exercise cycles."
+msgstr "Izberite natanko %(count)s ciklov vaj na daljavo."
+
+msgid "Online exercise cycles are awaiting manual assistant assignment by the course holder."
+msgstr "Cikli vaj na daljavo čakajo na ročno izbiro asistentov s strani nosilca."
+
+msgid "The room must match the course's selected on-site/online assignment."
+msgstr "Učilnica mora ustrezati izbrani izvedbi predmeta na lokaciji ali na daljavo."
+
+msgid "Online exercise cycles awaiting course holder selection"
+msgstr "Cikli vaj na daljavo, za katere nosilec še ni podal izbire"
+
+msgid "Course online-delivery settings saved."
+msgstr "Nastavitve izvedbe predmeta na daljavo so shranjene."
+
+msgid "At most %(maximum)s exercise cycles may be online (N/4, rounded to nearest; halves up)."
+msgstr "Na daljavo se lahko izvaja največ %(maximum)s ciklov vaj (N/4, zaokroženo na najbližje celo število; polovice navzgor)."
+
+msgid "The course's online-cycle declaration exceeds the rounded N/4 limit. Update the declaration."
+msgstr "Izjava o ciklih na daljavo presega zaokroženo omejitev N/4. Posodobite izjavo."
+
+msgid "Create the announced exercise realizations before assigning online delivery."
+msgstr "Pred izbiro izvedbe na daljavo ustvarite najavljene izvedbe vaj."
+
+msgid "Assign the actual assistants before confirming online delivery."
+msgstr "Pred potrditvijo izvedbe na daljavo dodelite dejanske asistente."
+
+msgid "The lecturer changed the declaration. Refresh before assigning assistants."
+msgstr "Izjava se je spremenila. Pred izbiro asistentov osvežite stran."
+
+msgid "No assistant assigned"
+msgstr "Asistent ni dodeljen"
+
+msgid "%(selected)s / %(count)s cycles selected."
+msgstr "Izbrani cikli: %(selected)s / %(count)s."
+
+msgid "Unselect a cycle or increase the cycle count to select another."
+msgstr "Za izbiro dodatnega cikla odznačite izbrani cikel ali povečajte število ciklov."
+
+msgid "Configure the timetable's Studis source before declaring online exercise cycles."
+msgstr "Pred vnosom ciklov vaj na daljavo nastavite vir podatkov Studisa za ta urnik."
+
+msgid "Other Resources"
+msgstr "Druge zahteve"
