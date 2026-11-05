@@ -13,6 +13,7 @@
     {% endif %}
     {% if not editor.editable %}<p class="activity-time-notice">{% trans "Settings are locked." %}</p>{% endif %}
     {% if editor.has_group_locked_slots %}<p>{% trans "For lectures, slots where any attending group is unavailable cannot be marked as teacher preferences." %}</p>{% endif %}
+    {% if editor.overlay.provisional and editor.overlay.groups and editor.activity.type != 'P' %}<p class="helptext">{% trans "Group availability includes possible assignments; exercise groups have not all been assigned yet." %}</p>{% endif %}
     <form method="post" class="activity-time-form" data-activity-time-grid data-max-hate="5" data-max-want="15"
         data-limit-hate="{% trans 'At most 5 yellow hours per activity. Clear another yellow cell first.' %}"
         data-limit-want="{% trans 'At most 15 green hours per activity. Clear another green cell first.' %}">
@@ -36,6 +37,7 @@
                         {% if cell.group_reasons %}<details class="activity-time-group-details">
                             <summary>{{ cell.blocked_group_count }}/{{ editor.overlay.groups|length }} {% trans "Groups unavailable" %}</summary>
                             <ul>{% for reason in cell.group_reasons %}<li>{{ reason.groups|join:", " }} — {{ reason.source }}</li>{% endfor %}</ul>
+                            <p>{% trans "Groups considered" %}: {{ editor.overlay.group_names|join:", " }}</p>
                         </details>{% endif %}
                         {% if cell.group_reasons %}<span class="activity-time-own-choice" data-own-choice hidden></span>{% endif %}
                     </td>{% endfor %}

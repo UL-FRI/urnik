@@ -100,7 +100,7 @@ def activity_time_editor_context(form, *, editable):
             slot = (cell["day"], cell["hour"])
             cell["group_reasons"] = overlay["slots"].get(slot, [])
             cell["blocked_group_count"] = len({
-                name for reason in cell["group_reasons"] for name in reason["groups"]
+                group_id for reason in cell["group_reasons"] for group_id in reason["group_ids"]
             })
             cell["all_groups_blocked"] = bool(overlay["groups"]) and cell["blocked_group_count"] == len(overlay["groups"])
             cell["global_unavailable"] = slot in overlay["global_unavailable"]

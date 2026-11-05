@@ -1916,3 +1916,9 @@ msgstr "To izjavo lahko poda samo nosilec predmeta."
 
 msgid "Only the course holder can select online cycles."
 msgstr "Cikle na daljavo lahko izbere samo nosilec predmeta."
+
+msgid "Group availability includes possible assignments; exercise groups have not all been assigned yet."
+msgstr "Prikaz razpoložljivosti vključuje možne dodelitve; vse skupine vaj še niso dodeljene izvedbam."
+
+msgid "Groups considered"
+msgstr "Upoštevane skupine"

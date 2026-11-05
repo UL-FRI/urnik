@@ -104,9 +104,25 @@ are unavailable. The teacher's own chosen colour is also identified in a blocked
 cell, so reference hatching does not erase their choice.
 
 The overlay uses groups attached to that activity, including groups assigned
-directly to its realizations. It excludes synthetic PAD placeholders. Group
-information is displayed in the grid cells, without a separate reference panel
-or list above the grid. Each restriction lists the affected groups and its source. A restriction on one
+directly to its realizations. For exercises with incomplete assignments, it also
+includes candidate groups on parallel activities of the same course/type,
+lecture-group exercise subdivisions, and existing cohorts identified by that
+course's imported enrollments. Inference traverses relevant nested cohort/course
+branches and matches exercise types by their subgroup suffix, rather than words
+in a course abbreviation. Other courses' coded branches are excluded unless the
+lecture group is explicitly shared with this course. Inferred exercise leaves
+are preferred to their aggregate parents; explicitly linked group choices remain.
+Before exercise subdivisions exist, the related
+lecture/cohort groups provide a provisional reference. This never assigns groups
+or changes attendance. Candidate inference follows the current course's cohorts,
+matching exercise type, and current group set. Mandatory and elective course groups are both eligible; synthetic
+PAD placeholders are excluded.
+
+The cell's X/Y count means X distinct groups unavailable out of Y groups considered
+for this activity. It counts group IDs, so duplicate labels do not undercount.
+Group information is displayed in the grid cells, without a separate reference
+panel or list above the grid. The details list all considered groups as well as
+each restriction's affected groups and source. A restriction on one
 exercise group is not presented as a prohibition for every cycle of the activity.
 The overlay is never saved as a teacher preference. On exercise activities it is
 informational and the teacher can still choose a preference in a hatched cell.

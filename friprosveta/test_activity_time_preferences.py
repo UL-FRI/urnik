@@ -4,7 +4,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from friprosveta.models import Activity, LectureType
+from friprosveta.models import Activity, LectureType, StudentEnrollment, Subject
 from friprosveta.services.activity_splitting import split_activity
 from friprosveta.services.activity_time_preferences import ActivityTimePreferenceIndex, activity_time_overlay
 from friprosveta.services.cycle_reconciliation import CycleBlocked
@@ -207,6 +207,7 @@ class ActivityGroupOverlayTests(ActivityPreferenceFixtures, TestCase):
         response = self.client.get(self.editor_url())
         self.assertNotContains(response, "Group availability reference")
         self.activity.groups.clear()
+        StudentEnrollment.objects.filter(subject=self.subject, groupset=self.groupset).delete()
         response = self.client.get(self.editor_url())
         self.assertContains(response, "Groups are not assigned yet")
 
@@ -245,6 +246,306 @@ class ActivityGroupOverlayTests(ActivityPreferenceFixtures, TestCase):
         overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
         self.assertNotIn(("MON", "08:00"), overlay["slots"])
         self.assertEqual(overlay["slots"], {})
+
+
+class ExerciseCandidateOverlayTests(ActivityPreferenceFixtures, TestCase):
+    def lecture(self, *groups):
+        kind, _ = LectureType.objects.get_or_create(short_name='P', defaults={'name': 'Lecture', 'duration': 2})
+        activity = Activity.objects.create(activityset=self.activityset, subject=self.subject,
+            lecture_type=kind, type='P', duration=2, name='Course lecture')
+        activity.groups.add(*groups)
+        return activity
+
+    def test_unassigned_labs_show_candidate_subgroups_and_inherited_preferences(self):
+        self.activity.groups.clear()
+        cycle = ActivityRealization.objects.create(activity=self.activity)
+        cycle.teachers.add(self.teacher)
+        self.lecture(self.parent)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.parent,
+            level='CANT', day='MON', start='08:00')
+        tag = Tag.objects.create(name='Candidate cohort reservation')
+        tag.groups.add(self.parent)
+        TagTimePreference.objects.create(preferenceset=self.prefset, tag=tag,
+            level='HATE', day='WED', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group})
+        self.assertIn(('MON', '08:00'), overlay['slots'])
+        self.assertIn(('WED', '10:00'), overlay['slots'])
+        self.assertTrue(overlay['provisional'])
+        self.assertFalse(self.activity.groups.exists())
+        self.assertFalse(cycle.groups.exists())
+        self.client.force_login(self.user)
+        response = self.client.get(self.editor_url())
+        self.assertContains(response, '1/1 Groups unavailable')
+        self.assertContains(response, 'Group availability includes possible assignments')
+        self.assertContains(response, 'Groups considered')
+        self.assertFalse(response.context['form'].fields['slot_MON_1'].disabled)
+
+    def test_unassigned_exercises_count_all_five_lecture_candidate_cohorts(self):
+        self.activity.groups.clear()
+        roots = [self.parent]
+        candidates = [self.group]
+        for index in range(2, 6):
+            root = Group.objects.create(groupset=self.groupset, short_name=f'{index}_OTHER',
+                name='Candidate cohort', size=1)
+            roots.append(root)
+            candidates.append(Group.objects.create(groupset=self.groupset, parent=root,
+                short_name=f'{index}_OTHER_LV_01', name='Candidate labs', size=1))
+        self.lecture(*roots)
+        cycle = ActivityRealization.objects.create(activity=self.activity)
+        cycle.teachers.add(self.teacher)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.parent,
+            level='CANT', day='MON', start='08:00')
+        self.client.force_login(self.user)
+        response = self.client.get(self.editor_url())
+        self.assertEqual(set(response.context['form'].overlay['groups']), set(candidates))
+        self.assertContains(response, '1/5 Groups unavailable')
+        self.assertFalse(cycle.groups.exists())
+
+    def test_candidate_lookup_does_not_include_the_same_cohort_from_another_groupset(self):
+        from timetable.models import GroupSet
+        from datetime import datetime
+        self.activity.groups.clear()
+        foreign = GroupSet.objects.create(name='Previous groups', slug='previous-groups', created=datetime.now())
+        root = Group.objects.create(groupset=foreign, short_name=self.parent.short_name,
+            name='Previous cohort', size=1)
+        Group.objects.create(groupset=foreign, parent=root, short_name=self.group.short_name,
+            name='Previous labs', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=root,
+            level='CANT', day='FRI', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group})
+        self.assertNotIn(('FRI', '10:00'), overlay['slots'])
+
+    def test_without_subgroups_enrolled_cohort_provides_provisional_hatching(self):
+        self.group.delete()
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.parent,
+            level='HATE', day='TUE', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.parent})
+        self.assertIn(('TUE', '10:00'), overlay['slots'])
+        self.assertFalse(self.activity.groups.exists())
+
+    def test_optional_course_groups_are_used_instead_of_the_whole_cohort(self):
+        self.activity.groups.clear()
+        optional = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=f'1_BUN-RI_OPT({self.subject.code})', name='Optional course', size=1)
+        subgroup = Group.objects.create(groupset=self.groupset, parent=optional,
+            short_name=optional.short_name + '_LV_01', name='Optional labs', size=1)
+        self.lecture(optional)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=optional,
+            level='CANT', day='WED', start='08:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {subgroup})
+        self.assertIn(('WED', '08:00'), overlay['slots'])
+        self.assertNotIn(self.group, overlay['groups'])
+
+    def test_enrollment_finds_unlinked_course_specific_groups(self):
+        self.activity.groups.clear()
+        optional = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=f'1_BUN-RI_OPT({self.subject.code})', name='Unlinked optional course', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=optional,
+            level='CANT', day='THU', start='08:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {optional})
+        self.assertIn(('THU', '08:00'), overlay['slots'])
+
+    def test_partially_assigned_cycles_still_include_other_possible_groups(self):
+        self.activity.groups.clear()
+        assigned = ActivityRealization.objects.create(activity=self.activity)
+        assigned.teachers.add(self.other)
+        assigned.groups.add(self.group)
+        waiting = ActivityRealization.objects.create(activity=self.activity)
+        waiting.teachers.add(self.teacher)
+        other = Group.objects.create(groupset=self.groupset, short_name='2_OTHER', name='Other cohort', size=1)
+        other_lab = Group.objects.create(groupset=self.groupset, parent=other,
+            short_name='2_OTHER_LV_01', name='Other candidate labs', size=1)
+        self.lecture(self.parent, other)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=other,
+            level='CANT', day='FRI', start='08:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group, other_lab})
+        self.assertTrue(overlay['provisional'])
+        self.assertIn(('FRI', '08:00'), overlay['slots'])
+        self.assertFalse(waiting.groups.exists())
+
+    def test_parallel_lab_activity_contributes_its_unassigned_candidates(self):
+        self.activity.groups.clear()
+        sibling = self.new_activity()
+        other = Group.objects.create(groupset=self.groupset, short_name='2_OTHER_LV_01',
+            name='Parallel candidate', size=1)
+        sibling.groups.add(other)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=other,
+            level='CANT', day='MON', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertIn(other, overlay['groups'])
+        self.assertIn(('MON', '10:00'), overlay['slots'])
+
+    def test_wrong_teaching_types_other_courses_and_pad_groups_are_not_candidates(self):
+        self.activity.groups.clear()
+        self.lecture(self.parent)
+        tutorial = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name='1_BUN-RI_AV_01', name='Tutorial group', size=1)
+        pad = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name='CYCLE_PAD_LV_01', name='PAD labs', size=1)
+        unrelated = Group.objects.create(groupset=self.groupset, short_name='3_UNRELATED_LV_01',
+            name='Unrelated labs', size=1)
+        subject = Subject.objects.create(code='UNRELATED', name='Other subject')
+        activity = Activity.objects.create(activityset=self.activityset, subject=subject,
+            lecture_type=self.lt, type='LV', duration=2, name='Unrelated labs')
+        activity.groups.add(unrelated)
+        for group in (tutorial, pad, unrelated):
+            GroupTimePreference.objects.create(preferenceset=self.prefset, group=group,
+                level='CANT', day='MON', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group})
+        self.assertNotIn(('MON', '10:00'), overlay['slots'])
+
+    def test_other_courses_lecture_group_with_lv_in_its_name_is_not_inferred(self):
+        self.activity.groups.clear()
+        lecture = self.lecture(self.parent)
+        other = Subject.objects.create(code='OTHER', name='Other course', short_name='LV_OTHER')
+        branch = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=f'1_BUN-RI_{other.short_name}({other.code})', name='Other course lecture group', size=1)
+        other_lecture = Activity.objects.create(activityset=self.activityset, subject=other,
+            lecture_type=lecture.lecture_type, type='P', duration=2, name='Other lecture')
+        other_lecture.groups.add(branch)
+        subgroup = Group.objects.create(groupset=self.groupset, parent=branch,
+            short_name=branch.short_name + '_LV_01', name='Other course labs', size=1)
+        for group, day in ((branch, 'THU'), (subgroup, 'FRI')):
+            GroupTimePreference.objects.create(preferenceset=self.prefset, group=group,
+                level='CANT', day=day, start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group})
+        self.assertNotIn(('THU', '10:00'), overlay['slots'])
+        self.assertNotIn(('FRI', '10:00'), overlay['slots'])
+
+    def test_exercise_type_is_matched_at_the_suffix_not_an_earlier_name_token(self):
+        self.activity.groups.clear()
+        self.lecture(self.parent)
+        tutorial = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=f'1_BUN-RI_LV_OPT({self.subject.code})_AV_01', name='Tutorial candidate', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=tutorial,
+            level='CANT', day='FRI', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertNotIn(tutorial, overlay['groups'])
+        self.assertNotIn(('FRI', '10:00'), overlay['slots'])
+
+    def test_nested_course_specific_labs_are_discovered_beneath_known_lecture_cohort(self):
+        self.activity.groups.clear()
+        self.lecture(self.parent)
+        branch = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=f'1_BUN-RI_OPT({self.subject.code})', name='Course-specific group', size=1)
+        subgroup = Group.objects.create(groupset=self.groupset, parent=branch,
+            short_name=branch.short_name + '_LV_01', name='Nested course labs', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=subgroup,
+            level='CANT', day='TUE', start='09:00')
+        tag = Tag.objects.create(name='Nested course reservation')
+        tag.groups.add(branch)
+        TagTimePreference.objects.create(preferenceset=self.prefset, tag=tag,
+            level='HATE', day='THU', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group, subgroup})
+        self.assertIn(('TUE', '09:00'), overlay['slots'])
+        self.assertIn(('THU', '10:00'), overlay['slots'])
+        self.assertFalse(self.activity.groups.exists())
+        self.client.force_login(self.user)
+        response = self.client.get(self.editor_url())
+        self.assertContains(response, '1/2 Groups unavailable')
+        self.assertContains(response, subgroup.short_name)
+        self.assertFalse(response.context['form'].fields['slot_TUE_2'].disabled)
+
+    def test_nested_cohort_branches_are_traversed_to_find_exercise_groups(self):
+        self.activity.groups.clear()
+        self.lecture(self.parent)
+        branch = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name='1_BUN-RI_STREAM', name='Cohort stream', size=1)
+        subgroup = Group.objects.create(groupset=self.groupset, parent=branch,
+            short_name=branch.short_name + '_LV_01', name='Stream labs', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=subgroup,
+            level='CANT', day='WED', start='09:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group, subgroup})
+        self.assertIn(('WED', '09:00'), overlay['slots'])
+        self.assertNotIn(branch, overlay['groups'])
+
+    def test_nested_exercise_subdivisions_prefer_leaves_but_preserve_explicit_choices(self):
+        self.activity.groups.clear()
+        self.lecture(self.parent)
+        leaf = Group.objects.create(groupset=self.groupset, parent=self.group,
+            short_name=self.group.short_name + '_02', name='Smaller lab subgroup', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=leaf,
+            level='CANT', day='THU', start='09:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {leaf})
+        self.assertIn(('THU', '09:00'), overlay['slots'])
+        self.activity.groups.add(self.group)
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group, leaf})
+
+    def test_explicitly_shared_lecture_groups_keep_their_exercise_subdivisions(self):
+        self.activity.groups.clear()
+        shared = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name='1_BUN-RI_SHARED(OTHER)', name='Shared lecture group', size=1)
+        self.lecture(shared)
+        subgroup = Group.objects.create(groupset=self.groupset, parent=shared,
+            short_name=shared.short_name + '_LV_01', name='Shared course labs', size=1)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=shared,
+            level='CANT', day='MON', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {subgroup})
+        self.assertIn(('MON', '10:00'), overlay['slots'])
+
+    def test_shared_course_code_does_not_allow_unrelated_branches_in_other_cohorts(self):
+        self.activity.groups.clear()
+        other_root = Group.objects.create(groupset=self.groupset, short_name='2_BUN-RI',
+            name='Second cohort', size=1)
+        shared = Group.objects.create(groupset=self.groupset, parent=other_root,
+            short_name='2_BUN-RI_SHARED(OTHER)', name='Explicit shared lecture group', size=1)
+        shared_lab = Group.objects.create(groupset=self.groupset, parent=shared,
+            short_name=shared.short_name + '_LV_01', name='Shared candidate labs', size=1)
+        unrelated = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name='1_BUN-RI_LV_OTHER(OTHER)', name='Unrelated same-code branch', size=1)
+        self.lecture(self.parent, shared)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=unrelated,
+            level='CANT', day='FRI', start='10:00')
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=shared_lab,
+            level='HATE', day='THU', start='10:00')
+        overlay = activity_time_overlay(self.timetable, self.activity, self.teacher)
+        self.assertEqual(set(overlay['groups']), {self.group, shared_lab})
+        self.assertNotIn(('FRI', '10:00'), overlay['slots'])
+        self.assertIn(('THU', '10:00'), overlay['slots'])
+
+    def test_lecture_count_includes_cohort_and_optional_groups(self):
+        kind, _ = LectureType.objects.get_or_create(short_name='P', defaults={'name': 'Lecture', 'duration': 2})
+        self.activity.type, self.activity.lecture_type = 'P', kind
+        self.activity.save(update_fields=['type', 'lecture_type'])
+        groups = [self.parent]
+        for index in range(2, 6):
+            parent = Group.objects.create(groupset=self.groupset, short_name=f'{index}_OTHER',
+                name='Other cohort', size=1)
+            groups.append(Group.objects.create(groupset=self.groupset, parent=parent,
+                short_name=f'{index}_OTHER_OPT({self.subject.code})', name='Optional course group', size=1))
+        self.activity.groups.set(groups)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.parent,
+            level='CANT', day='MON', start='08:00')
+        self.client.force_login(self.user)
+        response = self.client.get(self.editor_url())
+        self.assertContains(response, '1/5 Groups unavailable')
+        self.assertEqual(set(response.context['form'].overlay['groups']), set(groups))
+        for group in groups:
+            self.assertContains(response, group.short_name)
+
+    def test_duplicate_short_names_do_not_undercount_unavailable_groups(self):
+        duplicate = Group.objects.create(groupset=self.groupset, parent=self.parent,
+            short_name=self.group.short_name, name='Distinct group with the same label', size=1)
+        self.activity.groups.add(duplicate)
+        GroupTimePreference.objects.create(preferenceset=self.prefset, group=self.parent,
+            level='CANT', day='MON', start='08:00')
+        self.client.force_login(self.user)
+        response = self.client.get(self.editor_url())
+        self.assertContains(response, '2/2 Groups unavailable')
+        self.assertContains(response, 'data-group-availability="all"')
 
 
 class LectureGroupAvailabilityTests(ActivityPreferenceFixtures, TestCase):
