@@ -1418,6 +1418,9 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
     page_url = reverse("teacher_single_preferences", kwargs={
         "timetable_slug": timetable_slug, "teacher_id": teacher.pk,
     })
+    delivery_activity_ids = {}
+    for activity in sorted(activities, key=lambda item: (item.type != "P", item.pk)):
+        delivery_activity_ids.setdefault(activity.subject_id, activity.pk)
     subjects = {activity.subject_id: activity.subject for activity in activities}
     if teacher.user_id:
         from friprosveta.services.cycle_reconciliation import studis_manager_subject_codes
@@ -1452,8 +1455,8 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
                 course_form.add_error(None, str(error))
             else:
                 messages.success(request, _("Course online-delivery settings saved."))
-                activity = next((item for item in activities if item.subject_id == subject.pk), None)
-                return redirect(page_url + ("#activity-{}".format(activity.pk) if activity else ""))
+                activity_id = delivery_activity_ids.get(subject.pk)
+                return redirect(page_url + ("#activity-{}".format(activity_id) if activity_id else ""))
     course_panels = []
     for subject in sorted(subjects.values(), key=lambda subject: subject.name):
         panel = (bound_course_panel if bound_course_panel and bound_course_panel["subject"].pk == subject.pk
@@ -1514,7 +1517,8 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
         editor = activity_time_editor_context(time_form, editable=editable)
         editor["resource_form"] = resource_form
         for panel in course_panels:
-            if panel["subject"].pk == activity.subject_id:
+            if (panel["subject"].pk == activity.subject_id
+                    and delivery_activity_ids.get(activity.subject_id) == activity.pk):
                 activity_panel = dict(panel)
                 activity_form = deepcopy(panel["form"])
                 activity_form.auto_id = "id_course_{}_{}_%s".format(activity.subject_id, activity.pk)

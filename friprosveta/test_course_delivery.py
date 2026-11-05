@@ -9,7 +9,7 @@ from django.urls import reverse
 from frinajave.models import TeacherSubjectCycles
 from friprosveta.course_delivery_forms import CourseExerciseAssignmentForm, CourseExerciseDeliveryForm
 from friprosveta.forms import ActivityMinimalForm
-from friprosveta.models import Activity, LectureType
+from friprosveta.models import Activity, LectureType, Subject
 from friprosveta.services.course_delivery import (
     approved_online_ids, assignment_signature, can_declare_course_delivery, course_exercise_count, course_request_status,
 )
@@ -230,7 +230,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
     def test_missing_studis_holder_metadata_falls_back_to_lecture_assignment(self):
         from frinajave.cycle_source_models import CycleSourceSnapshot
         self.refresh([(self.teacher, 4, 1)])
-        self.lecture_for(self.teacher)
+        lecture = self.lecture_for(self.teacher)
         self.assertFalse(can_declare_course_delivery(self.user, self.subject, self.timetable))
         CycleSourceSnapshot.objects.filter(subject_code=self.subject.code).update(manager_codes=[])
         self.assertTrue(can_declare_course_delivery(self.user, self.subject, self.timetable))
@@ -239,7 +239,8 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.client.force_login(self.user)
         url = reverse("teacher_single_preferences", kwargs={"timetable_slug": self.timetable.slug, "teacher_id": self.teacher.pk})
         soup = BeautifulSoup(self.client.get(url).content, "html.parser")
-        self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 2)
+        self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 1)
+        self.assertIsNotNone(soup.select_one(f'#activity-{lecture.pk} [data-course-delivery-form]'))
 
     def test_staff_viewing_holder_profile_can_see_and_save_delivery_controls(self):
         self.refresh([(self.teacher, 4, 1)])
@@ -386,7 +387,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertFalse(preference.assignment_confirmed)
         self.assertFalse(preference.online_realizations.exists())
 
-    def test_save_error_is_preserved_in_each_inline_delivery_panel(self):
+    def test_save_error_is_preserved_in_the_single_inline_delivery_panel(self):
         self.refresh([(self.teacher, 4, 1)])
         self.activity.teachers.add(self.manager)
         self.lecture_for(self.manager)
@@ -400,7 +401,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertEqual(response.status_code, 200)
         soup = BeautifulSoup(response.content, "html.parser")
         panels = soup.select(".own_activity [data-course-delivery-form]")
-        self.assertEqual(len(panels), 2)
+        self.assertEqual(len(panels), 1)
         for panel in panels:
             self.assertIn("Create the announced exercise realizations", panel.select_one(".errorlist.nonfield").get_text())
             self.assertEqual(panel.select_one('[name="online_cycles"]')["value"], "1")
@@ -424,7 +425,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
                 self.assertEqual(response.status_code, 200)
                 soup = BeautifulSoup(response.content, "html.parser")
                 panels = soup.select(".own_activity [data-course-delivery-form]")
-                self.assertEqual(len(panels), 2)
+                self.assertEqual(len(panels), 1)
                 for panel in panels:
                     errors = panel.select_one(".errorlist[id]")
                     self.assertIsNotNone(errors)
@@ -604,9 +605,9 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertTrue(slots)
         self.assertTrue(all(slot["is_virtual"] for slot in slots))
 
-    def test_delivery_is_visible_inside_each_activity_but_only_holder_can_edit(self):
+    def test_delivery_is_once_per_subject_under_lecture_and_only_holder_can_edit(self):
         self.refresh([(self.teacher, 4, 1)])
-        self.lecture_for(self.manager)
+        lecture = self.lecture_for(self.manager)
         self.client.force_login(self.user)
         url = reverse("teacher_single_preferences", kwargs={"timetable_slug": self.timetable.slug, "teacher_id": self.teacher.pk})
         response = self.client.get(url)
@@ -625,17 +626,53 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertFalse(soup.select('.course-delivery-readonly'))
         self.activity.teachers.add(self.manager)
         soup = BeautifulSoup(self.client.get(url).content, "html.parser")
-        self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 2)
+        self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 1)
+        self.assertIsNotNone(soup.select_one(f'#activity-{lecture.pk} [data-course-delivery-form]'))
+        self.assertIsNone(soup.select_one(f'#activity-{self.activity.pk} [data-course-delivery-form]'))
         identifiers = [element["id"] for element in soup.select("[data-course-delivery-form] [id]")]
         self.assertEqual(len(identifiers), len(set(identifiers)))
         cycles = self.create_cycles()
         saved = self.client.post(url, {"action": "save_course_online", "subject_id": self.subject.pk, "online_cycles": "1", "online_realizations": [cycles[0].pk]})
         self.assertEqual(saved.status_code, 302)
+        self.assertTrue(saved['Location'].endswith(f'#activity-{lecture.pk}'))
         self.assertEqual(CourseExerciseDeliveryPreference.objects.get().online_cycles, 1)
         selected = self.client.post(url, {"action": "assign_course_online", "subject_id": self.subject.pk,
                                           "online_realizations": [cycles[0].pk]})
         self.assertEqual(selected.status_code, 302)
         self.assertEqual(approved_online_ids(self.timetable), {cycles[0].pk})
+
+    def test_multiple_subjects_each_get_one_panel_with_a_fallback_for_exercise_only(self):
+        self.refresh([(self.teacher, 4, 1)])
+        self.activity.teachers.add(self.manager)
+        lecture = self.lecture_for(self.manager)
+        continuation = Activity.objects.create(activityset=self.activityset, subject=self.subject,
+            lecture_type=lecture.lecture_type, type='P', duration=1, name='Continuation lecture')
+        continuation.teachers.add(self.manager)
+        other = Subject.objects.create(code='OTHER', name='Other course', short_name='OTHER')
+        laboratory = Activity.objects.create(activityset=self.activityset, subject=other,
+            lecture_type=self.lt, type='LV', duration=2, name='Other labs')
+        laboratory.teachers.add(self.manager)
+        tutorial_type = LectureType.objects.create(short_name='AV', name='Tutorial', duration=2)
+        tutorial = Activity.objects.create(activityset=self.activityset, subject=other,
+            lecture_type=tutorial_type, type='AV', duration=2, name='Other tutorials')
+        tutorial.teachers.add(self.manager)
+        self.client.force_login(self.manager_user)
+        url = reverse('teacher_single_preferences', kwargs={
+            'timetable_slug': self.timetable.slug, 'teacher_id': self.manager.pk,
+        })
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, 'html.parser')
+        panels = soup.select('.own_activity [data-course-delivery-form]')
+        self.assertEqual(len(panels), 2)
+        self.assertEqual({panel.select_one('[name="subject_id"]')['value'] for panel in panels},
+                         {str(self.subject.pk), str(other.pk)})
+        self.assertIsNotNone(soup.select_one(f'#activity-{lecture.pk} [data-course-delivery-form]'))
+        self.assertIsNotNone(soup.select_one(f'#activity-{laboratory.pk} [data-course-delivery-form]'))
+        for activity in (self.activity, continuation, tutorial):
+            self.assertIsNone(soup.select_one(f'#activity-{activity.pk} [data-course-delivery-form]'))
+        identifiers = [element['id'] for panel in panels for element in panel.select('[id]')]
+        self.assertEqual(len(identifiers), len(set(identifiers)))
 
     def test_source_change_between_validation_and_save_rejects_selection(self):
         self.refresh([(self.teacher, 4, 1)])

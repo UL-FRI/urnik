@@ -58,7 +58,8 @@ The declaration is stored in `CourseExerciseDeliveryPreference`, once per course
 and timetable. Shared cycles with two assistants count once, rather than once
 per assistant. Old individual delivery preferences do not determine online cycles.
 
-The delivery form appears inside each activity section. The nosilec can edit it;
+The delivery form appears once per subject, inside the teacher's lecture section
+when available, otherwise inside their first activity for that subject. The nosilec can edit it;
 other assigned teachers and assistants see the declaration and cycle selections
 read-only. Server-side permissions also reject their attempted edits.
 Staff previews follow the displayed teacher's role, including read-only delivery
