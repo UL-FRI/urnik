@@ -81,19 +81,26 @@ class Command(BaseCommand):
         najave = Najave(year)
 
         with transaction.atomic():
-            obligatory_curricula = [
-                (subject, predmetnik)
+            curricula = [
+                (subject, izvajanje, predmetnik)
                 for subject in timetable.subjects.all()
                 for izvajanje, predmetnik in subject.get_studis_predmetnik(
                     year, studij=studij, najave=najave
                 )
+            ]
+            obligatory_curricula = [
+                (subject, predmetnik)
+                for subject, izvajanje, predmetnik in curricula
                 if izvajanje["obvezen"]
             ]
             complete_curricula = [
                 (subject, predmetnik)
-                for subject, predmetnik in obligatory_curricula
+                for subject, _izvajanje, predmetnik in curricula
                 if len(predmetnik) == 5
             ]
+            complete_obligatory_subject_ids = {
+                subject.id for subject, predmetnik in obligatory_curricula if len(predmetnik) == 5
+            }
             incomplete_curricula = [
                 (subject, predmetnik)
                 for subject, predmetnik in obligatory_curricula
@@ -114,9 +121,10 @@ class Command(BaseCommand):
 
             complete_subject_ids = {subject.id for subject, _ in complete_curricula}
             for subject in timetable.subjects.filter(id__in=complete_subject_ids):
-                subject.create_obligatory_top_level_groups_from_studis_predmetnik(
-                    year, timetable, studij=studij, najave=najave
-                )
+                if subject.id in complete_obligatory_subject_ids:
+                    subject.create_obligatory_top_level_groups_from_studis_predmetnik(
+                        year, timetable, studij=studij, najave=najave
+                    )
                 subject.create_non_obligatory_top_level_groups_from_studis_predmetnik(
                     year, timetable, studij=studij, najave=najave
                 )

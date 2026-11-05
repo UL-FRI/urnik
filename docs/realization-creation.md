@@ -28,6 +28,10 @@ Creation does not infer teaching styles from historical group sizes, require
 student groups to exist, or assign groups, students, rooms, or times.
 After importing students, run **Prepare groups**, then **Fill groups**. Existing
 activity group links remain in place until the separate preparation step.
+Group creation and preparation include elective-only cohorts, even when no
+obligatory course creates their parent group. For electives, preparation links
+the course-specific child group to the lecture realization, rather than attaching
+the entire cohort to every elective lecture.
 
 ## Reruns and failures
 

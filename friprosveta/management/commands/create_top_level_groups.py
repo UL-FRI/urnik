@@ -40,7 +40,7 @@ class Command(BaseCommand):
         )
 
 
-def group_name(self, predmetnik):
+def group_name(predmetnik):
     """Generate tuple (name, short_name) from Studis predmetnik entry."""
     assert len(predmetnik) == 5, "Predmetnik not complete " + str(predmetnik)
     short_name = "{0}_{1}-{2}".format(
@@ -57,19 +57,20 @@ def group_name(self, predmetnik):
 
 
 def create_regular_groups(izvajanja, semestri, studijsko_drevo, groupset, najave):
-    regular_izvajanja = [
-        e for e in izvajanja if e["obvezen"] and e["semester"] in semestri
+    semesters = {str(semester) for semester in semestri}
+    semester_offerings = [
+        e for e in izvajanja if str(e["semester"]) in semesters
     ]
     problems = []
-    for e in regular_izvajanja:
+    for e in semester_offerings:
         try:
             predmetnik = najave.get_predmetnik(e, studijsko_drevo)
             subject = Subject.objects.get(code=e["sifra_predmeta"])
+            sname, name = group_name(predmetnik)
         except Exception as ex:
             print("Problems for izvajanje", e["sifra_predmeta"])
             problems.append(e)
             continue
-        sname, name = najave.group_name(predmetnik)
         g = Group.objects.get_or_create(
-            name=name, short_name=sname, parent=None, groupset=groupset, size=0
+            name=name, short_name=sname, parent=None, groupset=groupset, defaults={"size": 0}
         )
