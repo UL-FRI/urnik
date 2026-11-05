@@ -13,6 +13,7 @@
 }
 .preference-page h1 { font-size: 2.1em; margin: 5px 0 18px; }
 .preference-page h2 { font-size: 1.5em; margin: 20px 0 10px; }
+.preference-page .own_activity > h2 { font-size: 1.85em; font-weight: bold; line-height: 1.3; margin: 0 0 16px; }
 .preference-page h3 { font-size: 1.15em; margin: 12px 0 8px; }
 .preference-page a { color: #ac0e02; text-decoration: none; }
 .preference-page a:hover { text-decoration: underline; }
