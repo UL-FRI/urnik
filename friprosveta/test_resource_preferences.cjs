@@ -47,18 +47,37 @@ function page(t, html) {
 const choice = (window, id, resource) => window.document.querySelector(`#${id} [data-resource-id="${resource}"]`);
 const save = (window, id) => window.document.querySelector(`#${id} button[type="submit"]`);
 
-function delivery(id, count = 1) {
-    return `<form id="${id}" data-course-delivery-form>
-        <input type="number" data-online-cycles min="0" max="3" step="1" value="${count}"
+function delivery(id, count = 1, {readonly = false, selected = []} = {}) {
+    return `<form id="${id}" data-course-delivery-form data-readonly="${readonly}">
+        <input type="number" data-online-cycles min="0" max="3" step="1" value="${count}" ${readonly ? 'disabled' : ''}
             data-range-message="Enter %(min)s to %(max)s cycles." data-step-message="Enter whole cycles.">
         <span data-cycle-error id="${id}-error"></span>
-        <fieldset data-course-cycle-choices data-selection-message="%(selected)s / %(count)s cycles selected."
+        <fieldset data-course-cycle-choices ${readonly ? 'disabled' : ''} data-selection-message="%(selected)s / %(count)s cycles selected."
             data-limit-message="Unselect a cycle first.">
             <legend>Select cycles and assistants</legend>
-            ${[1, 2, 3].map(value => `<label><input type="checkbox" name="online_realizations" value="${value}">Assistant ${value}</label>`).join('')}
+            ${[1, 2, 3].map(value => `<label><input type="checkbox" name="online_realizations" value="${value}" ${selected.includes(value) ? 'checked' : ''} ${readonly ? 'disabled' : ''}>Assistant ${value}</label>`).join('')}
             <p data-course-selection-count></p>
-        </fieldset><button type="submit">Save selection</button></form>`;
+        </fieldset>${readonly ? '' : '<button type="submit">Save selection</button>'}</form>`;
 }
+
+test('read-only delivery preserves checked cycles and cannot submit or re-enable controls', t => {
+    const window = page(t, delivery('readonly', 1, {readonly: true, selected: [1]}) + delivery('editable'));
+    const form = window.document.querySelector('#readonly');
+    const boxes = form.querySelectorAll('[type="checkbox"]');
+    assert.equal(form.querySelector('[data-online-cycles]').disabled, true);
+    assert.equal(form.querySelector('fieldset').disabled, true);
+    assert.equal(form.querySelector('button[type="submit"]'), null);
+    boxes[0].click();
+    boxes[0].closest('label').click();
+    boxes[1].click();
+    form.dispatchEvent(new window.Event('change', {bubbles: true}));
+    assert.deepEqual([...boxes].map(field => field.checked), [true, false, false]);
+    assert.ok([...boxes].every(field => field.disabled));
+    assert.equal(form.dispatchEvent(new window.Event('submit', {cancelable: true})), false);
+    window.document.querySelector('#editable [type="checkbox"]').click();
+    assert.equal(save(window, 'editable').disabled, false);
+    assert.deepEqual([...boxes].map(field => field.checked), [true, false, false]);
+});
 
 test('cycle selections cannot exceed the entered count and re-enable when unchecked', t => {
     const window = page(t, delivery('course') + delivery('other'));

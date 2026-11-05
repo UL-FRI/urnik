@@ -27,5 +27,7 @@
 .course-delivery-assistants label { display: flex; align-items: center; gap: .6em; padding: .45em 0; cursor: pointer; }
 .course-delivery-assistants input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; margin: 0; }
 .course-delivery-assistants label.cycle-choice-at-limit { cursor: not-allowed; }
+.course-delivery-assistants:disabled label { cursor: default; }
+.course-delivery-readonly { font-weight: bold; }
 .course-delivery-selection-count { font-weight: bold; color: #4d4d4d; }
 .course-delivery-pending { border-left: 3px solid #bb8b22; padding-left: .7rem; }

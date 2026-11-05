@@ -81,7 +81,7 @@ class WholeCycleDeliveryTests(ActivityPreferenceFixtures, TestCase):
 
     def test_fractional_billing_counts_one_shared_session_with_zero_online_allowance(self):
         self.refresh([(self.teacher, Decimal(".2"), 1), (self.other, Decimal(".3"), 1)])
-        self.policy(0)
+        self.policy(75)
         cycles = self.initial_cycles()
         remote = self.virtual_room()
         form = self.request_form(1, cycles)
@@ -106,7 +106,7 @@ class WholeCycleDeliveryTests(ActivityPreferenceFixtures, TestCase):
         self.refresh([(self.teacher, 1, 1)])
         result = self.solve()
         self.assertFalse(result.success)
-        self.assertIn("rounded N/4 limit", " ".join(result.messages))
+        self.assertIn("timetable's limit", " ".join(result.messages))
 
     def test_lectures_are_physical_even_with_legacy_remote_preferences_and_zero_physical_minimum(self):
         lecture_type = LectureType.objects.create(name="Lecture", short_name="P", duration=2)

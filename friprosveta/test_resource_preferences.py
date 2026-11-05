@@ -174,7 +174,10 @@ class ResourcePreferenceValidationTests(CycleReconciliationFixtures, TestCase):
             "timetable_slug": self.timetable.slug, "teacher_id": self.teacher.pk,
         })
         page = self.client.get(url)
-        self.assertNotContains(page, "data-online-cycles")
+        delivery = BeautifulSoup(page.content, "html.parser").select_one("[data-course-delivery-form]")
+        self.assertIsNotNone(delivery)
+        self.assertTrue(delivery.select_one("[data-online-cycles]").has_attr("disabled"))
+        self.assertFalse(delivery.select('button[type="submit"]'))
         response = self.client.post(url, {
             "action": "save_activity_requirements", "activity_id": self.activity.pk,
             "resources-{}-requirements".format(self.activity.pk): [self.computers.pk, self.macos.pk],

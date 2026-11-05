@@ -169,8 +169,7 @@ def course_cycles(request, timetable_slug, subject_code):
                "manager": can_manage(request.user, subject, timetable), "error": "", "suggestions": []}
     from .course_delivery_forms import course_delivery_panel
     panel = course_delivery_panel(timetable, subject, request.user)
-    if panel["can_declare"] or panel["preference"] and panel["preference"].online_cycles:
-        context["delivery_panel"] = panel
+    context["delivery_panel"] = panel
     try:
         reconciler = CycleReconciler(timetable, subject, request.user)
     except CycleBlocked as error:

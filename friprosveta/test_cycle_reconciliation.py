@@ -60,6 +60,7 @@ class CycleReconciliationFixtures:
         self.timetable = Timetable.objects.create(
             slug="fri-2026_2027-zimski-test", name="Winter", public=True,
             groupset=self.groupset, activityset=self.activityset, preferenceset=self.prefset, classroomset=self.roomset,
+            min_physical_cycle_percentage=75,
         )
         self.ttset = TimetableSet.objects.create(slug=self.timetable.slug, name="Set")
         self.ttset.timetables.add(self.timetable)

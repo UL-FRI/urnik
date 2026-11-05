@@ -43,7 +43,7 @@ import friprosveta.models
 import timetable.forms
 from friprosveta.activity_time_forms import TeacherActivityTimeForm, activity_time_editor_context
 from friprosveta.course_delivery_forms import course_delivery_panel
-from friprosveta.services.course_delivery import can_declare_course_delivery
+from friprosveta.services.course_delivery import can_edit_course_delivery
 from friprosveta.forms import AssignmentForm, NajavePercentageForm
 from timetable.models import (
     WEEKDAYS,
@@ -1434,14 +1434,14 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
         subject = get_object_or_404(friprosveta.models.Subject.objects.filter(
             activities__activityset=tt.activityset,
         ).distinct(), pk=subject_id)
-        holder_access = can_declare_course_delivery(request.user, subject, tt) or (
-            request.user.is_staff and teacher.user_id and can_declare_course_delivery(teacher.user, subject, tt)
+        holder_access = teacher.user_id and can_edit_course_delivery(
+            request.user, subject, tt, profile_teacher=teacher,
         )
         if not holder_access:
             raise PermissionDenied
         subjects[subject.pk] = subject
         bound_course_panel = course_delivery_panel(tt, subject, request.user, data=request.POST, action=action,
-                                                 acting_for=teacher.user)
+                                                 profile_teacher=teacher)
         course_form = bound_course_panel["form"] if action == "save_course_online" else bound_course_panel["assignment"]
         if course_form is None:
             return HttpResponse("Declare the course's online cycles before assigning assistants.", status=400)
@@ -1457,9 +1457,8 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
     course_panels = []
     for subject in sorted(subjects.values(), key=lambda subject: subject.name):
         panel = (bound_course_panel if bound_course_panel and bound_course_panel["subject"].pk == subject.pk
-                 else course_delivery_panel(tt, subject, request.user, acting_for=teacher.user))
-        if panel["can_declare"] or panel["preference"] and panel["preference"].online_cycles:
-            course_panels.append(panel)
+                 else course_delivery_panel(tt, subject, request.user, profile_teacher=teacher))
+        course_panels.append(panel)
 
     comment_queryset = timetable.models.TeacherDescriptivePreference.objects.filter(
         teacher=teacher, preferenceset=pset,
@@ -1515,7 +1514,7 @@ def teacher_single_preferences(request, timetable_slug, teacher_id=None):
         editor = activity_time_editor_context(time_form, editable=editable)
         editor["resource_form"] = resource_form
         for panel in course_panels:
-            if panel["subject"].pk == activity.subject_id and panel["can_declare"]:
+            if panel["subject"].pk == activity.subject_id:
                 activity_panel = dict(panel)
                 activity_form = deepcopy(panel["form"])
                 activity_form.auto_id = "id_course_{}_{}_%s".format(activity.subject_id, activity.pk)

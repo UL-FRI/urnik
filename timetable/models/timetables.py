@@ -151,8 +151,8 @@ class Timetable(models.Model):
     min_physical_cycle_percentage = models.PositiveSmallIntegerField(
         default=100,
         validators=[MaxValueValidator(100)],
-        help_text=_(
-            "Minimum percentage of an activity's cycles that teachers must request on site."
+        help_text=gettext_lazy(
+            "On-site percentage used to calculate a course's remote exercise-cycle allowance."
         ),
     )
     trading_enabled = models.BooleanField(default=True, help_text="Allow teachers to create and manage trade requests")

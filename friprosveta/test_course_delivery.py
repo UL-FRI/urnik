@@ -99,6 +99,104 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
                     timetable=self.timetable, subject=self.subject, user=self.manager_user)
                 self.assertFalse(invalid.is_valid())
 
+    def test_timetable_percentage_controls_the_course_limit(self):
+        self.refresh([(self.teacher, 5, 1)])
+        for percentage, maximum in ((100, 0), (75, 1), (70, 2), (50, 3), (0, 5)):
+            with self.subTest(percentage=percentage):
+                self.timetable.min_physical_cycle_percentage = percentage
+                self.timetable.save(update_fields=['min_physical_cycle_percentage'])
+                form = CourseExerciseDeliveryForm(data={'online_cycles': str(maximum)},
+                    timetable=self.timetable, subject=self.subject, user=self.manager_user)
+                self.assertEqual(form.maximum, maximum)
+                self.assertEqual(form.fields['online_cycles'].widget.attrs['max'], str(maximum))
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.save().online_cycles, maximum)
+
+    def test_changing_timetable_policy_invalidates_excessive_selection_and_solver(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        self.confirm(self.declare(1), cycles[:1])
+        Timetable.objects.filter(pk=self.timetable.pk).update(min_physical_cycle_percentage=100)
+        with self.assertRaisesMessage(ValueError, "timetable's limit"):
+            approved_online_ids(self.timetable)
+        result = self.solve()
+        self.assertFalse(result.success)
+        self.assertIn("timetable's limit", ' '.join(result.messages))
+
+    def test_policy_change_between_validation_and_save_rejects_declaration(self):
+        self.refresh([(self.teacher, 4, 1)])
+        form = CourseExerciseDeliveryForm(data={'online_cycles': '1'}, timetable=self.timetable,
+            subject=self.subject, user=self.manager_user)
+        self.assertTrue(form.is_valid(), form.errors)
+        Timetable.objects.filter(pk=self.timetable.pk).update(min_physical_cycle_percentage=100)
+        with self.assertRaisesMessage(ValueError, "timetable's limit"):
+            form.save()
+        self.assertFalse(CourseExerciseDeliveryPreference.objects.exists())
+
+    def test_policy_change_between_validation_and_save_rejects_assignment(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        preference = self.declare(1)
+        form = CourseExerciseAssignmentForm(data={'online_realizations': [cycles[0].pk]},
+            preference=preference, user=self.manager_user)
+        self.assertTrue(form.is_valid(), form.errors)
+        Timetable.objects.filter(pk=self.timetable.pk).update(min_physical_cycle_percentage=100)
+        with self.assertRaisesMessage(ValueError, "timetable's limit"):
+            form.save()
+        preference.refresh_from_db()
+        self.assertFalse(preference.assignment_confirmed)
+
+    def test_maximum_help_is_short_and_translated(self):
+        self.refresh([(self.teacher, 5, 1)])
+        self.timetable.min_physical_cycle_percentage = 70
+        self.timetable.save(update_fields=['min_physical_cycle_percentage'])
+        self.client.force_login(self.manager_user)
+        response = self.client.get(self.course_url(), HTTP_ACCEPT_LANGUAGE='sl')
+        soup = BeautifulSoup(response.content, 'html.parser')
+        self.assertEqual(soup.select_one('[data-course-delivery-form] .helptext').get_text(strip=True), 'Največ: 2')
+        self.assertNotContains(response, 'N/4')
+
+    def test_percentage_is_editable_in_timetable_admin(self):
+        from django.contrib import admin
+        from django.test import RequestFactory
+        request = RequestFactory().get('/')
+        request.user = self.scheduler
+        admin_form = admin.site._registry[Timetable].get_form(request)
+        self.assertIn('min_physical_cycle_percentage', admin_form.base_fields)
+
+    def test_assistants_can_read_existing_delivery_settings_but_cannot_change_them(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        preference = self.confirm(self.declare(1), cycles[:1])
+        self.client.force_login(self.user)
+        url = reverse('teacher_single_preferences', kwargs={'timetable_slug': self.timetable.slug,
+                                                            'teacher_id': self.teacher.pk})
+        for page in (url, self.course_url(), reverse('course_cycles', kwargs={
+            'timetable_slug': self.timetable.slug, 'subject_code': self.subject.code,
+        })):
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertEqual(response.status_code, 200)
+                panel = BeautifulSoup(response.content, 'html.parser').select_one('[data-course-delivery-form]')
+                self.assertIsNotNone(panel)
+                self.assertEqual(panel['data-readonly'], 'true')
+                notice = panel.find_parent(class_='course-delivery-panel').select_one('.course-delivery-readonly')
+                self.assertIn('managed by the course holder', notice.get_text())
+                self.assertTrue(panel.select_one('fieldset[data-course-cycle-choices]').has_attr('disabled'))
+                count = panel.select_one('[data-online-cycles]')
+                self.assertEqual(count['value'], '1')
+                self.assertTrue(count.has_attr('disabled'))
+                self.assertEqual(panel.select_one('input[type="checkbox"][checked]')['value'], str(cycles[0].pk))
+                self.assertTrue(all(field.has_attr('disabled') for field in panel.select('input[type="checkbox"]')))
+                self.assertFalse(panel.select('button[type="submit"]'))
+                for action in ('save_course_online', 'assign_course_online'):
+                    denied = self.client.post(page, {'action': action, 'subject_id': self.subject.pk,
+                                                    'online_cycles': '0', 'online_realizations': []})
+                    self.assertEqual(denied.status_code, 403)
+        preference.refresh_from_db()
+        self.assertEqual(preference.online_cycles, 1)
+        self.assertEqual(approved_online_ids(self.timetable), {cycles[0].pk})
+
     def test_three_announced_cycles_allow_one_remote_cycle_in_form_and_solver(self):
         self.refresh([(self.teacher, 3, 1)])
         cycles = self.create_cycles()
@@ -162,7 +260,131 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         assistant_url = reverse("teacher_single_preferences", kwargs={"timetable_slug": self.timetable.slug,
                                                                       "teacher_id": self.teacher.pk})
         soup = BeautifulSoup(self.client.get(assistant_url).content, "html.parser")
-        self.assertFalse(soup.select("[data-course-delivery-form]"))
+        delivery = soup.select_one("[data-course-delivery-form]")
+        self.assertIsNotNone(delivery)
+        self.assertTrue(delivery.select_one("[data-online-cycles]").has_attr("disabled"))
+        self.assertFalse(delivery.select('button[type="submit"]'))
+
+    def test_professor_viewing_assistant_profile_sees_only_readonly_delivery(self):
+        self.refresh([(self.teacher, 4, 1)])
+        self.lecture_for(self.manager)
+        cycles = self.create_cycles()
+        preference = self.confirm(self.declare(1), cycles[:1])
+        self.manager_user.is_staff = True
+        self.manager_user.save(update_fields=['is_staff'])
+        self.assertTrue(can_declare_course_delivery(self.manager_user, self.subject, self.timetable))
+        self.assertFalse(can_declare_course_delivery(self.user, self.subject, self.timetable))
+        self.client.force_login(self.manager_user)
+        assistant_url = reverse('teacher_single_preferences', kwargs={
+            'timetable_slug': self.timetable.slug, 'teacher_id': self.teacher.pk,
+        })
+        response = self.client.get(assistant_url)
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, 'html.parser')
+        panel = soup.select_one('[data-course-delivery-form]')
+        self.assertEqual(panel['data-readonly'], 'true')
+        self.assertTrue(panel.select_one('[data-online-cycles]').has_attr('disabled'))
+        self.assertTrue(panel.select_one('fieldset[data-course-cycle-choices]').has_attr('disabled'))
+        self.assertFalse(panel.select('button[type="submit"]'))
+        for action in ('save_course_online', 'assign_course_online'):
+            response = self.client.post(assistant_url, {'action': action, 'subject_id': self.subject.pk,
+                'online_cycles': '0', 'online_realizations': []})
+            self.assertEqual(response.status_code, 403)
+        preference.refresh_from_db()
+        self.assertEqual(preference.online_cycles, 1)
+        self.assertEqual(approved_online_ids(self.timetable), {cycles[0].pk})
+        form = CourseExerciseDeliveryForm(timetable=self.timetable, subject=self.subject,
+            user=self.manager_user, profile_teacher=self.teacher, allow_staff=True)
+        self.assertFalse(form.can_edit)
+        assignment = CourseExerciseAssignmentForm(data={'online_realizations': [cycles[0].pk]},
+            preference=preference, user=self.manager_user, profile_teacher=self.teacher, allow_staff=True)
+        with self.assertRaisesMessage(ValueError, 'Only the course holder'):
+            assignment.save()
+        own_url = reverse('teacher_single_preferences', kwargs={
+            'timetable_slug': self.timetable.slug, 'teacher_id': self.manager.pk,
+        })
+        own = BeautifulSoup(self.client.get(own_url).content, 'html.parser').select_one('[data-course-delivery-form]')
+        self.assertEqual(own['data-readonly'], 'false')
+        self.assertIsNotNone(own.select_one('button[type="submit"]'))
+
+    def test_unlinked_teacher_profile_stays_readonly_for_a_staff_professor(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        preference = self.confirm(self.declare(1), cycles[:1])
+        self.teacher.user = None
+        self.teacher.save(update_fields=['user'])
+        self.manager_user.is_staff = True
+        self.manager_user.save(update_fields=['is_staff'])
+        self.client.force_login(self.manager_user)
+        url = reverse('teacher_single_preferences', kwargs={
+            'timetable_slug': self.timetable.slug, 'teacher_id': self.teacher.pk,
+        })
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        panel = BeautifulSoup(response.content, 'html.parser').select_one('[data-course-delivery-form]')
+        self.assertEqual(panel['data-readonly'], 'true')
+        self.assertTrue(panel.select_one('[data-online-cycles]').has_attr('disabled'))
+        self.assertTrue(panel.select_one('fieldset').has_attr('disabled'))
+        self.assertFalse(panel.select('button[type="submit"]'))
+        for action in ('save_course_online', 'assign_course_online'):
+            denied = self.client.post(url, {'action': action, 'subject_id': self.subject.pk,
+                                           'online_cycles': '0', 'online_realizations': []})
+            self.assertEqual(denied.status_code, 403)
+        preference.refresh_from_db()
+        self.assertEqual(preference.online_cycles, 1)
+        self.assertEqual(approved_online_ids(self.timetable), {cycles[0].pk})
+        direct = BeautifulSoup(self.client.get(self.course_url()).content, 'html.parser')
+        self.assertEqual(direct.select_one('[data-course-delivery-form]')['data-readonly'], 'false')
+
+    def test_declaration_save_rechecks_revoked_holder_permission(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        forms = [CourseExerciseDeliveryForm(
+            data={'online_cycles': '1', 'online_realizations': [cycles[0].pk]},
+            timetable=self.timetable, subject=self.subject, user=self.manager_user,
+            profile_teacher=profile, require_selection=True,
+        ) for profile in (None, self.manager)]
+        for form in forms:
+            self.assertTrue(form.is_valid(), form.errors)
+        self.refresh([(self.teacher, 4, 1)], managers=[self.other])
+        self.assertFalse(can_declare_course_delivery(self.manager_user, self.subject, self.timetable))
+        for form in forms:
+            with self.assertRaisesMessage(ValueError, 'Only the course holder'):
+                form.save()
+        self.assertFalse(CourseExerciseDeliveryPreference.objects.exists())
+
+    def test_declaration_save_rechecks_staff_and_active_status(self):
+        self.refresh([(self.teacher, 4, 1)])
+        for revoked_field in ('is_staff', 'is_active'):
+            with self.subTest(revoked_field=revoked_field):
+                User.objects.filter(pk=self.scheduler.pk).update(is_staff=True, is_active=True)
+                self.scheduler.refresh_from_db()
+                form = CourseExerciseDeliveryForm(data={'online_cycles': '0'}, timetable=self.timetable,
+                    subject=self.subject, user=self.scheduler, allow_staff=True)
+                self.assertTrue(form.is_valid(), form.errors)
+                User.objects.filter(pk=self.scheduler.pk).update(**{revoked_field: False})
+                with self.assertRaisesMessage(ValueError, 'Only the course holder'):
+                    form.save()
+                self.assertFalse(CourseExerciseDeliveryPreference.objects.exists())
+
+    def test_deleted_editor_cannot_save_declarations_or_assignments(self):
+        self.refresh([(self.teacher, 4, 1)])
+        cycles = self.create_cycles()
+        preference = self.declare(1)
+        declaration = CourseExerciseDeliveryForm(data={'online_cycles': '0'}, timetable=self.timetable,
+            subject=self.subject, user=self.scheduler, allow_staff=True)
+        assignment = CourseExerciseAssignmentForm(data={'online_realizations': [cycles[0].pk]},
+            preference=preference, user=self.scheduler, allow_staff=True)
+        for form in (declaration, assignment):
+            self.assertTrue(form.is_valid(), form.errors)
+        User.objects.filter(pk=self.scheduler.pk).delete()
+        for form in (declaration, assignment):
+            with self.assertRaisesMessage(ValueError, 'Only the course holder'):
+                form.save()
+        preference.refresh_from_db()
+        self.assertEqual(preference.online_cycles, 1)
+        self.assertFalse(preference.assignment_confirmed)
+        self.assertFalse(preference.online_realizations.exists())
 
     def test_save_error_is_preserved_in_each_inline_delivery_panel(self):
         self.refresh([(self.teacher, 4, 1)])
@@ -252,7 +474,10 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertEqual(self.client.post(self.course_url(), {"action": "save_course_online", "online_cycles": "1"}).status_code, 403)
         self.assertEqual(self.client.post(self.course_url(), {"action": "assign_course_online", "online_realizations": []}).status_code, 403)
         self.client.force_login(self.user)
-        self.assertNotContains(self.client.get(self.course_url()), "data-course-delivery-form")
+        assistant_page = self.client.get(self.course_url())
+        self.assertContains(assistant_page, "data-course-delivery-form")
+        assistant_form = BeautifulSoup(assistant_page.content, "html.parser").select_one("[data-course-delivery-form]")
+        self.assertTrue(assistant_form.select_one("[data-online-cycles]").has_attr("disabled"))
         self.assertEqual(self.client.post(self.course_url(), {"action": "save_course_online", "online_cycles": "1"}).status_code, 403)
         self.client.force_login(self.manager_user)
         cycles = self.create_cycles()
@@ -379,14 +604,17 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         self.assertTrue(slots)
         self.assertTrue(all(slot["is_virtual"] for slot in slots))
 
-    def test_delivery_is_inside_each_activity_only_for_holder_and_saves_assistants(self):
+    def test_delivery_is_visible_inside_each_activity_but_only_holder_can_edit(self):
         self.refresh([(self.teacher, 4, 1)])
         self.lecture_for(self.manager)
         self.client.force_login(self.user)
         url = reverse("teacher_single_preferences", kwargs={"timetable_slug": self.timetable.slug, "teacher_id": self.teacher.pk})
         response = self.client.get(url)
         soup = BeautifulSoup(response.content, "html.parser")
-        self.assertEqual(len(soup.select("[data-course-delivery-form]")), 0)
+        readonly = soup.select_one(".own_activity [data-course-delivery-form]")
+        self.assertIsNotNone(readonly)
+        self.assertTrue(readonly.select_one("[data-online-cycles]").has_attr("disabled"))
+        self.assertFalse(readonly.select('button[type="submit"]'))
         self.assertEqual(len(soup.select("[data-activity-requirements] [data-online-cycles]")), 0)
         self.assertNotIn("online_cycles", ActivityMinimalForm(instance=self.activity, teacher=self.teacher, timetable=self.timetable).fields)
         self.client.force_login(self.manager_user)
@@ -394,6 +622,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
         soup = BeautifulSoup(self.client.get(url).content, "html.parser")
         self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 1)
         self.assertFalse(soup.select("[data-preference-paint], [data-preference-cycle]"))
+        self.assertFalse(soup.select('.course-delivery-readonly'))
         self.activity.teachers.add(self.manager)
         soup = BeautifulSoup(self.client.get(url).content, "html.parser")
         self.assertEqual(len(soup.select(".own_activity [data-course-delivery-form]")), 2)
@@ -415,7 +644,7 @@ class CourseDeliveryTests(CycleReconciliationFixtures, TestCase):
                                             preference=self.declare(1), user=self.manager_user)
         self.assertTrue(form.is_valid(), form.errors)
         TeacherSubjectCycles.objects.filter(subject_code=self.subject.code).update(cycles=1)
-        with self.assertRaisesMessage(ValueError, "exceeds the rounded N/4 limit"):
+        with self.assertRaisesMessage(ValueError, "exceeds the timetable's limit"):
             form.save()
 
     def test_staff_queue_lists_only_positive_requests_needing_coordination(self):

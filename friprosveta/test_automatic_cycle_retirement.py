@@ -177,7 +177,7 @@ class AutomaticCycleRetirementTests(CycleReconciliationFixtures, TestCase):
         self.refresh([(self.teacher, 1, 1)])
         result = self.batch().run(apply=True)
         self.assertFalse(result.retirements)
-        self.assertIn('rounded N/4 limit', str(result.unresolved))
+        self.assertIn("timetable's limit", str(result.unresolved))
         self.assertEqual(self.activity.realizations.count(), len(physical) + 1)
         preference = CourseExerciseDeliveryPreference.objects.get()
         self.assertEqual(set(preference.online_realizations.values_list('pk', flat=True)), {remote.pk})

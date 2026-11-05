@@ -48,14 +48,22 @@ Existing invalid selections stay editable so teachers can repair them.
 
 Only the Studis course holder (nosilec) declares how many of the course's N
 exercise cycles will run online. N comes from imported Studis announcements;
-M defaults to zero and must be a whole number between zero and N/4 rounded to
-the nearest whole cycle, with halves rounded up. For example, N=1 allows zero,
-N=2 or N=3 allows one, and N=6 allows two remote cycles.
+M defaults to zero. Its maximum is N multiplied by the timetable's permitted
+remote share (`100 - min_physical_cycle_percentage` percent), rounded to the
+nearest whole cycle with halves rounded up. The percentage is editable in
+timetable admin; 75% on site gives a 25% remote allowance, 70% gives 30%,
+100% gives zero, and 0% allows all cycles remotely. The teacher UI shows only
+the resulting maximum.
 The declaration is stored in `CourseExerciseDeliveryPreference`, once per course
 and timetable. Shared cycles with two assistants count once, rather than once
 per assistant. Old individual delivery preferences do not determine online cycles.
 
-The delivery form appears inside each activity section, only for the nosilec.
+The delivery form appears inside each activity section. The nosilec can edit it;
+other assigned teachers and assistants see the declaration and cycle selections
+read-only. Server-side permissions also reject their attempted edits.
+Staff previews follow the displayed teacher's role, including read-only delivery
+controls for profiles without a linked user. Saves recheck current editor and
+course-holder permissions, so a Studis holder change invalidates stale edit access.
 The holder saves M together with exactly M selected exercise realizations.
 Each checkbox identifies the cycle and its assigned assistants, so the holder
 decides who teaches online directly, including multiple assistants across the
@@ -64,7 +72,7 @@ the corresponding selection. Retyping M preserves existing selections; a committ
 lower count (on change or submit) removes excess selections. Unchecked choices
 are disabled at the current limit. Scheduler approval is not required. Staff can
 edit on the nosilec's profile or open the dedicated course-delivery page from
-the dashboard's pending-request queue. Staff edits retain the same N/4 and exact
+the dashboard's pending-request queue. Staff edits retain the timetable limit and exact
 selection checks and are recorded under the staff user's identity.
 If the Studis import has no nosilec metadata,
 the subject's lecture assignment is used as a fallback. An explicit Studis
@@ -75,7 +83,7 @@ Scheduling uses these exact selected realizations; every other cycle remains
 physical. Positive declarations without a valid selection block scheduling.
 Changing M, the selected cycle's assistants or relevant source counts requires
 a valid selection again. An assistant may teach their only cycle online if the
-course-wide N/4 limit allows it.
+course-wide timetable limit allows it.
 
 Only LV/AV/LAB exercise activities may be online. Lectures always use physical
 rooms, including manual placements and trades; their settings show an on-site

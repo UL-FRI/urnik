@@ -1830,8 +1830,8 @@ msgstr "Od %(total)s ciklov vaj se bo"
 msgid "will be delivered remotely in the online learning environment."
 msgstr "ciklov izvajalo na daljavo v spletnem učnem okolju."
 
-msgid "Maximum: %(maximum)s (N/4, rounded to nearest; halves up). N is taken from imported Studis announcements."
-msgstr "Največ: %(maximum)s (N/4, zaokroženo na najbližje celo število; polovice navzgor). N je prevzet iz uvoženih najav Studisa."
+msgid "Maximum: %(maximum)s"
+msgstr "Največ: %(maximum)s"
 
 msgid "Save course declaration"
 msgstr "Shrani izjavo za predmet"
@@ -1872,11 +1872,11 @@ msgstr "Cikli vaj na daljavo, za katere nosilec še ni podal izbire"
 msgid "Course online-delivery settings saved."
 msgstr "Nastavitve izvedbe predmeta na daljavo so shranjene."
 
-msgid "At most %(maximum)s exercise cycles may be online (N/4, rounded to nearest; halves up)."
-msgstr "Na daljavo se lahko izvaja največ %(maximum)s ciklov vaj (N/4, zaokroženo na najbližje celo število; polovice navzgor)."
+msgid "At most %(maximum)s exercise cycles may be online."
+msgstr "Na daljavo se lahko izvaja največ %(maximum)s ciklov vaj."
 
-msgid "The course's online-cycle declaration exceeds the rounded N/4 limit. Update the declaration."
-msgstr "Izjava o ciklih na daljavo presega zaokroženo omejitev N/4. Posodobite izjavo."
+msgid "The course's online-cycle declaration exceeds the timetable's limit. Update the declaration."
+msgstr "Izjava o ciklih na daljavo presega omejitev urnika. Posodobite izjavo."
 
 msgid "Create the announced exercise realizations before assigning online delivery."
 msgstr "Pred izbiro izvedbe na daljavo ustvarite najavljene izvedbe vaj."
@@ -1904,3 +1904,15 @@ msgstr "Druge zahteve"
 
 msgid "This cycle is selected for online delivery. Update the course's online-cycle selection before retiring it."
 msgstr "Ta cikel je izbran za izvedbo na daljavo. Pred njegovo ukinitvijo posodobite izbiro ciklov na daljavo za predmet."
+
+msgid "On-site percentage used to calculate a course's remote exercise-cycle allowance."
+msgstr "Odstotek izvedbe na lokaciji, ki se uporablja za izračun dovoljenega števila ciklov vaj na daljavo pri predmetu."
+
+msgid "Read-only — online delivery is managed by the course holder (nosilec)."
+msgstr "Samo za ogled — izvedbo na daljavo ureja nosilec predmeta."
+
+msgid "Only the course holder can make this declaration."
+msgstr "To izjavo lahko poda samo nosilec predmeta."
+
+msgid "Only the course holder can select online cycles."
+msgstr "Cikle na daljavo lahko izbere samo nosilec predmeta."

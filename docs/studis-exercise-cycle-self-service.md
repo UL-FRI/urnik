@@ -212,7 +212,7 @@ Cycles selected for remote delivery cannot be retired, including through manual
 retirement derives required physical credits from the latest Studis entitlement
 and the selected remote cycles, rather than legacy on-site billing flags. The
 calculation follows subsequent Studis increases or decreases; if the remote
-declaration no longer fits its rounded N/4 allowance, it must be revised first.
+declaration no longer fits the timetable's configured allowance, it must be revised first.
 
 When Studis reduces a teacher's entitlement, the teacher can preview which
 of their surplus cycles to retire. The system tries to preserve every affected

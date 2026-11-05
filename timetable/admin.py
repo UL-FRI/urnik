@@ -128,7 +128,6 @@ class TimetableSetAdmin(ImportExportActionModelAdmin):
 class TimetableAdmin(ImportExportActionModelAdmin):
     list_display = ('name', 'slug', 'public', 'trading_enabled', 'start', 'end')
     list_editable = ('public', 'trading_enabled')
-    exclude = ('min_physical_cycle_percentage',)
     list_filter = ('public', 'trading_enabled', 'start', 'end')
 
 

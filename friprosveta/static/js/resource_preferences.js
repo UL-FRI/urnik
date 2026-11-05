@@ -88,6 +88,10 @@
     }
 
     document.querySelectorAll("[data-activity-requirements], [data-course-delivery-form]").forEach(function (form) {
+        if (form.dataset.readonly === "true") {
+            form.addEventListener("submit", function (event) { event.preventDefault(); });
+            return;
+        }
         const widgets = Array.from(form.querySelectorAll("[data-resource-widget]")).map(resourceWidget).filter(Boolean);
         const cycles = Array.from(form.querySelectorAll("[data-online-cycles], [data-site-cycles]"));
         const buttons = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]'));

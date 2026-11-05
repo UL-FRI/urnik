@@ -16,9 +16,9 @@ from timetable.models import ActivityRealization, CourseExerciseDeliveryPreferen
 EXERCISE_TYPES = ("LV", "AV", "LAB")
 
 
-def course_online_limit(total):
-    """Round N/4 to the nearest whole cycle, with halves rounded up."""
-    return (total + 2) // 4
+def course_online_limit(total, timetable):
+    """Use the timetable's remote share, rounded to nearest with halves up."""
+    return (total * (100 - timetable.min_physical_cycle_percentage) + 50) // 100
 
 
 def course_exercise_count(timetable, subject):
@@ -61,6 +61,19 @@ def can_declare_course_delivery(user, subject, timetable):
     ).exists()
 
 
+def can_edit_course_delivery(user, subject, timetable, *, profile_teacher=None, allow_staff=False):
+    if not user.is_active:
+        return False
+    if profile_teacher is not None:
+        # A staff viewer sees the permissions of the displayed teacher's profile.
+        if profile_teacher.user_id is None:
+            return False
+        return (user.is_staff or user.pk == profile_teacher.user_id) and can_declare_course_delivery(
+            profile_teacher.user, subject, timetable,
+        )
+    return (allow_staff and user.is_staff) or can_declare_course_delivery(user, subject, timetable)
+
+
 def course_delivery_realizations(timetable, subject):
     return ActivityRealization.objects.filter(
         activity__activityset=timetable.activityset, activity__activity__subject=subject,
@@ -88,8 +101,8 @@ def approved_course_online_ids(preference):
     if not preference.online_cycles:
         return set()
     total = course_exercise_count(preference.timetable, preference.subject)
-    if preference.online_cycles > course_online_limit(total):
-        raise ValueError(_("The course's online-cycle declaration exceeds the rounded N/4 limit. Update the declaration."))
+    if preference.online_cycles > course_online_limit(total, preference.timetable):
+        raise ValueError(_("The course's online-cycle declaration exceeds the timetable's limit. Update the declaration."))
     eligible = list(course_delivery_realizations(preference.timetable, preference.subject))
     selected_ids = set(preference.online_realizations.values_list("pk", flat=True))
     selected = [cycle for cycle in eligible if cycle.pk in selected_ids]
