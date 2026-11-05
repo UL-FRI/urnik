@@ -1901,3 +1901,6 @@ msgstr "Pred vnosom ciklov vaj na daljavo nastavite vir podatkov Studisa za ta u
 
 msgid "Other Resources"
 msgstr "Druge zahteve"
+
+msgid "This cycle is selected for online delivery. Update the course's online-cycle selection before retiring it."
+msgstr "Ta cikel je izbran za izvedbo na daljavo. Pred njegovo ukinitvijo posodobite izbiro ciklov na daljavo za predmet."

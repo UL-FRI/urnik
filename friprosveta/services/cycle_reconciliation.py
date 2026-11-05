@@ -227,6 +227,22 @@ class CycleReconciler:
                     physical[(int(tid), unit["style"])] += Decimal(credit)
         return counts, physical
 
+    def _retirement_physical_quota(self, activity, rows, quota):
+        """Current Studis credits minus explicitly approved remote teaching credits."""
+        required = quota.copy()
+        online_ids = set()
+        try:
+            # Entitlements are shared by activities of the same teaching type.
+            for sibling in self.activities.filter(lecture_type_id=activity.lecture_type_id):
+                online_ids.update(self._online_cycle_ids(sibling))
+        except ValueError as error:
+            raise CycleBlocked(str(error)) from error
+        for realization in ActivityRealization.objects.filter(pk__in=online_ids).prefetch_related('teachers'):
+            unit = self._actual_unit(realization, rows)
+            for tid, credit in unit['shares'].items():
+                required[(int(tid), unit['style'])] -= Decimal(credit)
+        return Counter({key: max(Decimal(0), amount) for key, amount in required.items()})
+
     def _scheduled_credits(self, activity, rows, *, virtual_only=False, exclude=None):
         counts = Counter()
         query = ActivityRealization.objects.filter(
@@ -1165,6 +1181,10 @@ class CycleReconciler:
                 for move in plan["groups"]:
                     move["to"] = realization.pk
         elif operation == "retire":
+            if CourseExerciseDeliveryPreference.objects.filter(
+                timetable=self.timetable, online_cycles__gt=0, online_realizations=realization,
+            ).exists():
+                raise CycleBlocked(_("This cycle is selected for online delivery. Update the course's online-cycle selection before retiring it."))
             if parameters.get('automatic_retirement') is True:
                 from friprosveta.models import ManualActivity
                 if ManualActivity.objects.filter(activity=activity).exists():
@@ -1201,8 +1221,9 @@ class CycleReconciler:
                        < quota[(int(tid), unit['style'])] for tid, credit in unit['shares'].items()):
                     raise CycleBlocked(_('Retirement would leave a teaching team member below Studis entitlement; use a teacher transfer.'))
                 _remaining, physical_after = self._credits(activity, rows, exclude=realization.pk)
+                physical_quota = self._retirement_physical_quota(activity, rows, quota)
                 if any(physical_after[key] < min(_actual_physical[key], required)
-                       for key, required in _physical.items()):
+                       for key, required in physical_quota.items()):
                     raise CycleBlocked(_('Retirement would reduce required on-site teaching coverage.'))
             plan["unit"] = unit
             plan["allow_retirement_clashes"] = allow_new_clashes

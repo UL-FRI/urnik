@@ -91,7 +91,14 @@ guarantee over every possible combination of courses and removals.
 Each affected student retains the exercise activity, and other attendance remains
 intact. Destinations must satisfy resources, room and teaching-style capacity,
 positive section-size limits, inherited hard availability, and the no-new-clash
-rule. Existing on-site coverage required by the source is protected. Referenced
+rule. Physical teaching requirements are recalculated from the latest rounded
+Studis entitlements minus the teaching credits of explicitly selected remote
+cycles, including shared teaching teams and parallel activities of the same type.
+Legacy per-teacher on-site flags do not override this calculation. Selected
+remote cycles are protected from both manual and automatic retirement; the
+nosilec must first update the course's remote-cycle selection. A Studis reduction
+that makes that selection exceed the current allowance requires an updated
+declaration before automatic retirement can continue. Referenced
 scheduling rules, realization tags, foreign allocations,
 uncertain teaching shares and infeasible attendance moves are reported as blockers.
 Multiple meetings of one cycle, deliberate duplicate attendance, and unsupported

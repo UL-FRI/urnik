@@ -56,6 +56,132 @@ class AutomaticCycleRetirementTests(CycleReconciliationFixtures, TestCase):
         self.activity.groups.add(group)
         return student, group
 
+    def remote_course(self, *, announced=3, physical_count=3, shared=False):
+        from friprosveta.course_delivery_forms import CourseExerciseDeliveryForm
+        from timetable.models import Classroom
+        rows = [(self.teacher, announced, 2 if shared else 1)]
+        if shared:
+            rows.append((self.other, announced, 2))
+        self.refresh(rows)
+        physical = []
+        for index in range(physical_count):
+            cycle, _allocation = self.cycle(day='MON', start=f'{8 + index * 2:02}:00',
+                                            group=self.group if index == 0 else None)
+            if shared:
+                cycle.teachers.add(self.other)
+                ExerciseCycleMetadata.objects.create(realization=cycle, instruction_type=2,
+                    shares={str(self.teacher.pk): '1', str(self.other.pk): '1'})
+            physical.append(cycle)
+        remote, allocation = self.cycle(day='TUE')
+        if shared:
+            remote.teachers.add(self.other)
+            ExerciseCycleMetadata.objects.create(realization=remote, instruction_type=2,
+                shares={str(self.teacher.pk): '1', str(self.other.pk): '1'})
+        form = CourseExerciseDeliveryForm(data={'online_cycles': '1', 'online_realizations': [remote.pk]},
+            timetable=self.timetable, subject=self.subject, user=self.manager_user, require_selection=True)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        room = Classroom.objects.create(location=self.room.location, name='Online', short_name='WEB',
+                                         capacity=100, is_virtual=True)
+        self.roomset.classrooms.add(room)
+        allocation.classroom = room
+        allocation.save(update_fields=['classroom'])
+        return physical, remote
+
+    def test_manual_retirement_protects_selected_online_cycle(self):
+        from friprosveta.services.course_delivery import approved_online_ids
+        _physical, remote = self.remote_course()
+        proposal = self.reconcile(self.manager_user).preview('retire', {
+            'activity': self.activity.pk, 'teacher': self.teacher.pk, 'realization': remote.pk,
+        })
+        self.assertEqual(proposal.status, 'BLOCKED')
+        self.assertIn('selected for online delivery', proposal.error)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+        self.assertTrue(remote.allocations.filter(timetable=self.timetable).exists())
+
+    def test_explicit_batch_retirement_protects_selected_online_cycle(self):
+        from friprosveta.services.course_delivery import approved_online_ids
+        physical, remote = self.remote_course()
+        result = self.batch(realizations=[remote.pk]).run(apply=True)
+        self.assertFalse(result.retirements)
+        self.assertIn('selected for online delivery', str(result.unresolved))
+        self.assertEqual(self.activity.realizations.count(), len(physical) + 1)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+
+    def test_batch_retires_surplus_physical_cycle_and_preserves_remote_approval(self):
+        from friprosveta.services.course_delivery import approved_online_ids
+        physical, remote = self.remote_course()
+        result = self.batch().run(apply=True)
+        self.assertFalse(result.unresolved)
+        self.assertEqual(len(result.retirements), 1)
+        self.assertIn(result.retirements[0]['realization'], [cycle.pk for cycle in physical])
+        self.assertEqual(self.activity.realizations.count(), 3)
+        self.assertEqual(self.activity.realizations.filter(
+            allocations__timetable=self.timetable, allocations__classroom__is_virtual=False,
+        ).distinct().count(), 2)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+
+    def test_retirement_quota_tracks_studis_decreases_and_increases(self):
+        from friprosveta.services.course_delivery import approved_online_ids
+        physical, remote = self.remote_course(announced=4, physical_count=4)
+        extra, _ = self.cycle(day='WED')
+        physical.append(extra)
+        # The latest revision raises N from 4 to 5: retain four physical and one remote.
+        self.refresh([(self.teacher, 5, 1)])
+        raised = self.batch().run(apply=True)
+        self.assertFalse(raised.unresolved)
+        self.assertEqual(len(raised.retirements), 1)
+        self.assertEqual(self.activity.realizations.count(), 5)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+        # A later revision lowers N to 3: two more physical cycles may be retired.
+        self.refresh([(self.teacher, 3, 1)])
+        lowered = self.batch().run(apply=True)
+        self.assertFalse(lowered.unresolved)
+        self.assertEqual(len(lowered.retirements), 2)
+        self.assertEqual(self.activity.realizations.count(), 3)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+
+    def test_shared_remote_cycle_reduces_physical_credit_for_both_assistants(self):
+        from friprosveta.services.course_delivery import approved_online_ids
+        _physical, remote = self.remote_course(shared=True)
+        result = self.batch().run(apply=True)
+        self.assertFalse(result.unresolved)
+        self.assertEqual(len(result.retirements), 1)
+        reconciler = self.reconcile(self.manager_user)
+        _snapshot, rows = reconciler.source()
+        _total, physical = reconciler._credits(self.activity, rows)
+        self.assertEqual(physical[(self.teacher.pk, 2)], 2)
+        self.assertEqual(physical[(self.other.pk, 2)], 2)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+
+    def test_physical_quota_includes_remote_cycles_on_sibling_activities(self):
+        from friprosveta.course_delivery_forms import CourseExerciseDeliveryForm
+        from friprosveta.services.course_delivery import approved_online_ids
+        physical, remote = self.remote_course()
+        sibling = Activity.objects.create(activityset=self.activityset, subject=self.subject,
+            lecture_type=self.lt, type='LV', duration=2, name='Parallel labs')
+        remote.activity = sibling
+        remote.save(update_fields=['activity'])
+        form = CourseExerciseDeliveryForm(data={'online_cycles': '1', 'online_realizations': [remote.pk]},
+            timetable=self.timetable, subject=self.subject, user=self.manager_user, require_selection=True)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        result = self.batch(realizations=[physical[-1].pk]).run(apply=True)
+        self.assertFalse(result.unresolved)
+        self.assertEqual(len(result.retirements), 1)
+        self.assertEqual(approved_online_ids(self.timetable), {remote.pk})
+
+    def test_studis_reduction_below_remote_allowance_requires_updated_selection(self):
+        from timetable.models import CourseExerciseDeliveryPreference
+        physical, remote = self.remote_course()
+        self.refresh([(self.teacher, 1, 1)])
+        result = self.batch().run(apply=True)
+        self.assertFalse(result.retirements)
+        self.assertIn('rounded N/4 limit', str(result.unresolved))
+        self.assertEqual(self.activity.realizations.count(), len(physical) + 1)
+        preference = CourseExerciseDeliveryPreference.objects.get()
+        self.assertEqual(set(preference.online_realizations.values_list('pk', flat=True)), {remote.pk})
+
     def test_preview_rolls_back_cycles_links_history_and_system_actor(self):
         old, _ = self.cycle(group=self.group, start='18:00')
         target, _ = self.cycle(start='10:00')
@@ -342,9 +468,7 @@ class AutomaticCycleRetirementTests(CycleReconciliationFixtures, TestCase):
 
     def test_required_on_site_coverage_is_preserved(self):
         self.refresh([(self.teacher, 2, 1)])
-        from frinajave.models import TeacherSubjectCycles
         from friprosveta.course_delivery_forms import CourseExerciseDeliveryForm
-        TeacherSubjectCycles.objects.filter(subject_code=self.subject.code).update(cycles_on_site=1)
         onsite, _ = self.cycle(group=self.group)
         from timetable.models import Classroom
         virtual = Classroom.objects.create(location=self.room.location, name='Online', short_name='WEB',
@@ -358,7 +482,6 @@ class AutomaticCycleRetirementTests(CycleReconciliationFixtures, TestCase):
         form.save()
         allocation.classroom = virtual
         allocation.save(update_fields=['classroom'])
-        self.protect(remote_cycle)
         self.fixed('MON', '08:00')
         result = self.batch().run(apply=True)
         self.assertEqual(len(result.retirements), 1, result.unresolved)
