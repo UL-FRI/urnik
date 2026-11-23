@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     working_dir: /workspace
+    command: ["bash", "/workspace/.devcontainer/start-development.sh", "uv", "run", "uwsgi"]
     volumes:
       - .:/workspace:Z
     links:

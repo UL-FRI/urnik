@@ -65,3 +65,35 @@ container using command similar to the one bellow.
 
 `docker exec -it ${DOCKER_CONTAINER_ID} /bin/bash`
 
+### Connect T3 Code to the devcontainer
+
+Rebuild and reopen the devcontainer in VS Code. On each development container
+start, the Compose startup script installs any missing T3 Code, Claude Code,
+and Codex CLIs as the `timetable` user, starts `t3 serve` on container port
+**3775**, then launches uWSGI. This also runs when starting or restarting the
+container directly with Docker Compose. VS Code forwards port **3775** to your
+computer.
+
+1. In the devcontainer terminal, sign in to the providers you want to use:
+
+   ```bash
+   claude auth login
+   codex login --device-auth
+   ```
+
+2. Run `t3 pair` in the devcontainer terminal. In the T3 Code desktop app, go
+   to **Settings → Environments → Add environment** and paste the pairing URL.
+   The server address is `http://127.0.0.1:3775` on your computer. If VS Code
+   chose a different local port, use that port from the **Ports** panel in the
+   pairing URL. Keep the port's visibility private.
+3. In T3 Code, select the new environment and add **`/workspace`** as the project
+   folder. Enable Claude and Codex under **Settings → Providers** if needed.
+
+For a container that is already open, you can run
+`bash .devcontainer/install-t3-tools.sh && bash .devcontainer/start-t3.sh`,
+forward port **3775** in the **Ports** panel, and run
+`export PATH="$HOME/.local/bin:$PATH"` to use the CLIs in that terminal.
+
+Pairing and provider sign-ins are stored in the container's home directory and
+must be redone if the container is recreated. If the server fails to start,
+check `~/.local/state/t3-devcontainer/server.log` in the container.

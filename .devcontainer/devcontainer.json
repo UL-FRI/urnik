@@ -3,10 +3,15 @@
   "dockerComposeFile": "../compose-development.yaml",
   "service": "web",
   "workspaceFolder": "/workspace",
-  "forwardPorts": [8000, 8080],
+  "forwardPorts": [8000, 8080, 3775],
   "portsAttributes": {
     "8000": {"label": "Django runserver"},
-    "8080": {"label": "uWSGI development server"}
+    "8080": {"label": "uWSGI development server"},
+    "3775": {"label": "T3 Code", "onAutoForward": "silent"}
+  },
+
+  "remoteEnv": {
+    "PATH": "/home/timetable/.local/bin:${containerEnv:PATH}"
   },
 
   "customizations": {
